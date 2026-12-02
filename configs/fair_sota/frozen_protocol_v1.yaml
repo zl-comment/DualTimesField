@@ -1,0 +1,113 @@
+# Frozen Fair-Baselines Protocol Specification (Step 0)
+# Written before any 2023-2024 test evaluation under fair-baselines-vst-hpo-v1.
+protocol_id: fair-baselines-v1
+status: frozen_pre_test
+branch: fix/fair-baselines-vst-hpo
+code_commit_for_hpo_and_rolling: 577f668
+shared_data_config: configs/fair_sota/fair_baseline_v1.yaml
+data_price_transform: identity
+quantile_levels: [0.05, 0.10, 0.50, 0.90, 0.95]
+
+locked_decisions:
+  final_test_fit_regime:
+    fit_split: train (2015-01-01 to 2022-01-01, end_exclusive)
+    early_stop_split: selection (2022-01-01 to 2022-07-01, end_exclusive)
+    early_stop_mode_default: selection_full
+    early_stop_note: >
+      Inner 12-trial HPO uses purged first 60% of 2022H1 (purge_split_for_hpo)
+      so the trailing 40% serves as hpo_eval; 2022H2 Top-3 confirmation
+      (evaluate_topk_on_dev) and Step 4 final test evaluation fit on 2015-2021
+      and early-stop on 2022H1 selection_full (matching aligned_experiment.py
+      and existing Full_joint/foundation archives; no 2022 data added to train).
+    test_split: test (2023-01-01 to 2025-01-01, end_exclusive)
+    one_shot_test_policy: true
+  per_region_tuning:
+    mode: independent_per_region
+    regions: [NSW1, QLD1, TAS1]
+    budget_per_model_region: 12
+    hpo_seed: 2026
+    topk_confirm: 3
+    confirm_seeds: [2026, 2027, 2028]
+    selection_rule: >
+      Among the top-K distinct HPO trials ranked by 2022H1 hpo_eval QS (ascending),
+      evaluate each across --eval-seeds on 2022H2 (calibration split) and select
+      the finalist with the lowest 3-seed mean 2022H2 QS (tie-breaker: lowest
+      2022H1 QS, then trial index).
+
+models:
+  core_hpo_baselines:
+    - patchtst
+    - timexer
+    - dlinear
+    - gatets_adapter
+    - mlp
+    - ddnn_jsu
+    - lightgbm
+    - xgboost
+    - linear
+  rolling_recalibration_baseline:
+    - id: rolling_lear_cp
+      hpo: false
+      fixed_recipe:
+        window_preset: dual_84_365
+        refit_days: 7
+        cp_window_days: 56
+      disclosure_label: "滚动再校准"
+  reused_foundation_archives:
+    - id: tabpfn_v3
+      table: Q
+      input_scope: public_inputs
+      pretraining_overlap: unaudited
+    - id: chronos2_zeroshot
+      table: Q
+      input_scope: restricted_inputs
+      pretraining_overlap: unaudited
+    - id: moirai2_zeroshot
+      table: P
+      input_scope: restricted_inputs
+      pretraining_overlap: unaudited
+    - id: timesfm25_xreg
+      table: P
+      input_scope: restricted_inputs
+      pretraining_overlap: unaudited
+  excluded_this_round:
+    - lasso_arx72_cp
+    - pricefm
+    - nhits_qra
+    - lightgbm_cp
+    - lightgbm_qra
+    - xgboost_cp
+  paper_method_separate_from_baseline_table:
+    primary: Full_joint
+    internal_reference_only:
+      - id: full
+        region: NSW1
+        note: "Retained strictly as internal NSW1 static reference; omitted from baseline table."
+
+valid_row_and_audit_criteria:
+  stochastic_required_cells: 9
+  deterministic_pseudoreplication: forbidden
+  macro_aggregation: three_region_equal_weight_per_seed_then_mean_and_sample_sd
+  scoring_function: forecasting.aligned_scoring.score_predictions
+  metrics: [qs, mae_sorted_q50, rmse_pooled, coverage_80, coverage_90]
+  require_identical_test_sample_hash_per_region: true
+  require_identical_origin_and_target_timestamps: true
+  anomalies_handling: report_separately_never_drop_or_silent_replace
+
+runtime_code_commit_provenance:
+  NSW1:
+    ddnn_jsu: {commit: c714204, started_utc: "2026-12-02T12:31:04Z"}
+    patchtst: {commit: c714204, started_utc: "2026-12-02T12:31:04Z"}
+    timexer: {commit: c714204, started_utc: "2026-12-02T12:31:04Z"}
+    lightgbm: {commit: c714204, started_utc: "2026-12-02T12:31:04Z"}
+    full_internal_ref: {commit: c714204, started_utc: "2026-12-02T12:31:04Z"}
+    mlp: {commit: bbdcd96, started_utc: "2026-12-02T12:45:39Z"}
+    xgboost: {commit: bbdcd96, started_utc: "2026-12-02T13:08:09Z"}
+    dlinear: {commit: 6a9a6b4, started_utc: "2026-12-02T13:15:29Z"}
+    gatets_adapter: {commit: 6a9a6b4, started_utc: "2026-12-02T13:56:xxZ"}
+    linear: {commit: 577f668, started_utc: "pending_launch"}
+    rolling_lear_cp: {commit: 577f668, started_utc: "pending_launch"}
+  QLD1:
+    all_hpo_and_rolling: {commit: 577f668, started_utc: "pending_launch"}
+  TAS1:
+    all_hpo_and_rolling: {commit: 577f668, started_utc: "pending_launch"}
