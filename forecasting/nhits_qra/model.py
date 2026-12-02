@@ -60,6 +60,7 @@ import torch
 from torch import nn
 
 from ..aligned_baselines import BaselinePrediction
+from ..aligned_inputs import invert_target_values
 from ..aligned_scoring import QUANTILE_LEVELS
 from ..common.calibration import apply_qra, fit_qra
 from ..common.frozen_base import _expansion_artifacts
@@ -181,7 +182,7 @@ def run_expansion(context: Any) -> BaselinePrediction:
                         for key, value in tensors.items() if key != "target"}
                 y, hist, futr, stat = _split_views(view)
                 chunks.append(model(y, hist, futr, stat))
-        return torch.cat(chunks, dim=0).cpu().numpy().astype(np.float64) * std + mean
+        return invert_target_values(torch.cat(chunks, dim=0).cpu().numpy(), train.metadata, dtype=np.float64)
 
     artifacts.progress("train_start", epochs=training["epochs"], seed=context.seed)
     checkpoint_path = Path(context.run_root) / context.job["output"] / "best_model.pt"
@@ -196,18 +197,18 @@ def run_expansion(context: Any) -> BaselinePrediction:
         seed=context.seed, device=device, checkpoint_path=checkpoint_path,
         progress_path=artifacts.progress_path, model_id="nhits_qra",
         metadata={"architecture": "vendored_neuralforecast_nhits", "params": params,
-                  "target_space": "shared_standardized_price", "train_mean": mean, "train_std": std})
+                  "target_space": "shared_standardized_asinh_price" if train.metadata.get("price_transform", "identity") == "asinh" else "shared_standardized_price", "price_transform": str(train.metadata.get("price_transform", "identity")), "train_mean": mean, "train_std": std})
 
     # Frozen backbone: MC-dropout quantile features per split with fixed seeds.
     mc = int(params["mc_samples"])
     artifacts.progress("mc_calibration", mc_samples=mc)
     torch.manual_seed(context.seed + 7919)  # calibration draw; declared fixed rule
     cal_tensors = block_tensors(calibration, device, include_target=False)
-    cal_features = _mc_quantile_features(model, cal_tensors, mc, int(params["mc_batch_size"])) * std + mean
+    cal_features = invert_target_values(_mc_quantile_features(model, cal_tensors, mc, int(params["mc_batch_size"])), train.metadata)
     artifacts.progress("mc_test", mc_samples=mc)
     torch.manual_seed(context.seed + 2 * 7919)  # test draw; differs from calibration
     test_tensors = block_tensors(test, device, include_target=False)
-    test_features = _mc_quantile_features(model, test_tensors, mc, int(params["mc_batch_size"])) * std + mean
+    test_features = invert_target_values(_mc_quantile_features(model, test_tensors, mc, int(params["mc_batch_size"])), train.metadata)
 
     artifacts.progress("fit_qra", origins=len(calibration.origin_unix))
     fit = fit_qra(cal_features, calibration.actual, tuple(QUANTILE_LEVELS),

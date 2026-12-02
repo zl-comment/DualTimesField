@@ -49,6 +49,7 @@ import torch
 from torch import nn
 
 from ..aligned_baselines import BaselinePrediction
+from ..aligned_inputs import invert_target_values
 from ..aligned_scoring import QUANTILE_LEVELS
 from ..common.frozen_base import _expansion_artifacts
 from ..common.native_trainer import block_tensors, train_native
@@ -203,7 +204,7 @@ def run_expansion(context: Any) -> BaselinePrediction:
         return jsu_quantiles(mu, sigma, xi, lam, levels)
 
     def predict_raw(tensors: dict[str, torch.Tensor]) -> np.ndarray:
-        return predict_std_quantiles(tensors).cpu().numpy().astype(np.float64) * std + mean
+        return invert_target_values(predict_std_quantiles(tensors).cpu().numpy(), train.metadata, dtype=np.float64)
 
     artifacts.progress("train_start", epochs=training["epochs"], seed=context.seed)
     checkpoint_path = Path(context.run_root) / context.job["output"] / "best_model.pt"
@@ -217,7 +218,7 @@ def run_expansion(context: Any) -> BaselinePrediction:
         seed=context.seed, device=device, checkpoint_path=checkpoint_path,
         progress_path=artifacts.progress_path, model_id="ddnn_jsu",
         metadata={"distribution": "johnson_su", "params": params,
-                  "target_space": "shared_standardized_price", "train_mean": mean, "train_std": std})
+                  "target_space": "shared_standardized_asinh_price" if train.metadata.get("price_transform", "identity") == "asinh" else "shared_standardized_price", "price_transform": str(train.metadata.get("price_transform", "identity")), "train_mean": mean, "train_std": std})
     model.eval()
     with torch.no_grad():
         test_tensors = block_tensors(test, device, include_target=False)

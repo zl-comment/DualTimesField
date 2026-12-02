@@ -32,6 +32,7 @@ from ..common.calibration import absolute_residual_cp  # noqa: F401,E402
 
 def fit_lasso(train, selection, evaluation, calibration, *, x_train, x_select, x_eval, q, task, metric, p, mean, std, metadata, artifacts):
     from ..aligned_baselines import _loss, BaselinePrediction
+    from ..aligned_inputs import invert_target_values
     from ..aligned_inputs import flatten_inputs
     from sklearn.linear_model import Lasso
     alphas = np.asarray(p.pop("alphas", (0.001, 0.01, 0.1, 1.0)), dtype=float)
@@ -57,9 +58,9 @@ def fit_lasso(train, selection, evaluation, calibration, *, x_train, x_select, x
         trace.append({"alpha": float(alpha), "score": score})
         if score < best:
             best, models, chosen = score, candidates, float(alpha)
-    point = np.column_stack([m.predict(x_eval) for m in models]) * std + mean
+    point = invert_target_values(np.column_stack([m.predict(x_eval) for m in models]), train.metadata)
     x_cal = flatten_inputs(calibration)
-    cal_point = np.column_stack([m.predict(x_cal) for m in models]) * std + mean
+    cal_point = invert_target_values(np.column_stack([m.predict(x_cal) for m in models]), train.metadata)
     quantiles = absolute_residual_cp(point, cal_point, calibration.actual, q) if task == "quantile" else None
     artifacts.save("cp_calibration.npz", dict(absolute_residual=np.abs(calibration.actual - cal_point),
                    origin_unix=calibration.origin_unix, target_time_unix=calibration.target_time_unix), "numpy")

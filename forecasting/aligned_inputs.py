@@ -25,6 +25,34 @@ INPUT_KEYS = (
     "future_exogenous", "ctf_exogenous", "quantile_exogenous",
 )
 
+VALID_PRICE_TRANSFORMS = ("identity", "asinh")
+
+
+def target_scaler_signature(metadata: Mapping) -> tuple[float, float, str, float, float]:
+    """Return validated (mean, std, price_transform, location, scale) from split metadata."""
+    mean = float(metadata["target_mean"])
+    std = float(metadata["target_std"])
+    kind = str(metadata.get("price_transform", "identity"))
+    location = float(metadata.get("price_transform_location", 0.0))
+    scale = float(metadata.get("price_transform_scale", 1.0))
+    if kind not in VALID_PRICE_TRANSFORMS:
+        raise ValueError(f"Unsupported price_transform: {kind}")
+    if not all(np.isfinite(v) for v in (mean, std, location, scale)) or std <= 0 or scale <= 0:
+        raise ValueError("Invalid shared target scaler or price transform parameters")
+    return mean, std, kind, location, scale
+
+
+def invert_target_values(values: np.ndarray, metadata: Mapping, *, dtype=None) -> np.ndarray:
+    """Map standardized (optionally asinh-transformed) predictions back to raw RRP."""
+    mean, std, kind, location, scale = target_scaler_signature(metadata)
+    array = np.asarray(values, dtype=np.float64 if (dtype is not None or kind == "asinh") else None)
+    if dtype is not None:
+        array = array.astype(dtype, copy=False)
+    restored = array * std + mean
+    if kind == "asinh":
+        return np.sinh(restored) * scale + location
+    return restored
+
 
 def annotate_cached_input_contracts(metadata: Mapping) -> dict:
     """Do not invent timestamp or imputation provenance for frozen old caches."""
@@ -101,8 +129,15 @@ def _prepare_config(config_path, split_names, end_exclusive) -> tuple[dict, list
     config = (copy.deepcopy(dict(config_path)) if isinstance(config_path, Mapping)
               else load_forecast_config(config_path))
     data = config["data"]
-    # A single affine price space for history, point and quantile supervision.
-    data["price_transform"] = "identity"
+    # Legacy aligned configs enforce an affine space unless allow_price_transform is opted in.
+    allow_vst = bool(config.get("aligned_protocol", {}).get("allow_price_transform", False))
+    if allow_vst:
+        transform = data.get("price_transform", "identity")
+        if transform not in VALID_PRICE_TRANSFORMS:
+            raise ValueError(f"Unsupported price_transform: {transform}")
+        data["price_transform"] = transform
+    else:
+        data["price_transform"] = "identity"
     data["quantile_target"] = "transformed"
     if data.get("price_cap") is not None:
         raise ValueError("Aligned raw-price scoring forbids data.price_cap")
@@ -240,7 +275,10 @@ def build_aligned_splits(
             "preprocessing_hash": preprocessing_hash,
             "target_mean": float(dataset.history_standardizer.mean[dataset.target_index]),
             "target_std": float(dataset.history_standardizer.std[dataset.target_index]),
-            "price_transform": "identity", "standardization": "train_zscore",
+            "price_transform": dataset.price_transform.kind,
+            "price_transform_location": float(dataset.price_transform.location),
+            "price_transform_scale": float(dataset.price_transform.scale),
+            "standardization": "train_zscore",
             "input_block_order": list(INPUT_KEYS),
             "load_end_exclusive": config["data"]["load_end_exclusive"],
             "availability_audit": "archive_timestamp_proxies_only",

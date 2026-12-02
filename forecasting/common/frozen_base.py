@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 
-from ..aligned_inputs import flatten_inputs
+from ..aligned_inputs import flatten_inputs, invert_target_values
 from ..aligned_scoring import load_prediction_artifact
 
 SUPPORTED_BASES = ("lightgbm", "xgboost")
@@ -101,6 +101,8 @@ class FrozenTreeBase:
         """
         x = flatten_inputs(split)
         standardized = np.stack([self._predict_horizon(h, x) for h in range(self.horizons)], axis=1)
+        if split.metadata.get("price_transform", "identity") != "identity":
+            return invert_target_values(standardized, split.metadata)
         mean, std = split.metadata["target_mean"], split.metadata["target_std"]
         return standardized * std + mean
 

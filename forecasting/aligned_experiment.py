@@ -87,8 +87,10 @@ def _validate_common_protocol(config):
         raise ValueError('Expected a full-data fixed-configuration protocol')
     if tuple(exp['regions']) != REGIONS or tuple(exp['seeds']) != SEEDS:
         raise ValueError('This matrix requires all three regions and all three seeds')
-    if config['data'].get('price_transform') != 'identity' or config['data'].get('quantile_target') != 'transformed':
-        raise ValueError('Use the shared affine price space')
+    allow_vst = bool(config.get('aligned_protocol', {}).get('allow_price_transform', False))
+    allowed_transforms = ('identity', 'asinh') if allow_vst else ('identity',)
+    if config['data'].get('price_transform') not in allowed_transforms or config['data'].get('quantile_target') != 'transformed':
+        raise ValueError('Use the shared affine price space' if not allow_vst else 'Use a supported transformed price space')
     if tuple(config['data']['split_names']) != SPLITS:
         raise ValueError('Independent selection/calibration/test splits are required')
     if not np.array_equal(config['model']['quantiles'], QUANTILE_LEVELS):

@@ -21,7 +21,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from .aligned_inputs import INPUT_KEYS, AlignedWindows, build_aligned_splits
+from .aligned_inputs import INPUT_KEYS, AlignedWindows, build_aligned_splits, invert_target_values, target_scaler_signature
 from .aligned_scoring import (
     QUANTILE_LEVELS, assert_comparable, make_prediction_artifact,
     save_prediction_artifact, score_predictions,
@@ -142,9 +142,8 @@ def _predict(model, kind, split, device, batch_size, *, loader=None):
             quantiles.append(q.cpu().numpy())
             if output is not None:
                 points.append(output['point_forecast'].squeeze(-1).cpu().numpy())
-    mean, std = split.metadata['target_mean'], split.metadata['target_std']
-    quantiles = np.concatenate(quantiles).astype(np.float64) * std + mean
-    point = np.concatenate(points).astype(np.float64) * std + mean if points else None
+    quantiles = invert_target_values(np.concatenate(quantiles), split.metadata, dtype=np.float64)
+    point = invert_target_values(np.concatenate(points), split.metadata, dtype=np.float64) if points else None
     return quantiles, point
 
 
@@ -192,11 +191,8 @@ def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
         for key in ('preprocessing_hash', 'region', 'protocol_id'):
             if not left.metadata.get(key) or left.metadata[key] != right.metadata.get(key):
                 raise ValueError(f'Splits must share fitted preprocessing and experiment identity: {key}')
-        for key in ('target_mean', 'target_std'):
-            if not np.isfinite(left.metadata[key]) or left.metadata[key] != right.metadata[key]:
-                raise ValueError('Splits must share the same finite target scaler')
-        if left.metadata['target_std'] <= 0:
-            raise ValueError('Target scale must be positive')
+        if target_scaler_signature(left.metadata) != target_scaler_signature(right.metadata):
+            raise ValueError('Splits must share the same finite target scaler')
         if set(left.inputs) != set(INPUT_KEYS) or set(right.inputs) != set(INPUT_KEYS):
             raise ValueError('Splits must have all shared input blocks')
         if any(left.inputs[k].shape[1:] != right.inputs[k].shape[1:] for k in INPUT_KEYS):
@@ -337,6 +333,7 @@ def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
                 'selection_metric': selection_metric,
                 'selection_curve': curve, 'epochs_executed': len(curve),
                 'learning_rate': learning_rate, 'parameters': sum(p.numel() for p in model.parameters()),
+                'price_transform': str(train.metadata.get('price_transform', 'identity')),
                 'internal_loss': 'native_full_loss' if criterion is not None else 'pinball',
                 'input_mapping': 'shared_blocks_model_native_fusion',
                 'native_unused_blocks': [] if kind in ('mlp', 'timexer', 'pricefm') else ['history_calendar']}

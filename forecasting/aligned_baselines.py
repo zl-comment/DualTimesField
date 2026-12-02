@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 
+from .aligned_inputs import invert_target_values, target_scaler_signature
 from .lasso.model import absolute_residual_cp
 
 DEFAULT_QUANTILES = (0.05, 0.10, 0.50, 0.90, 0.95)
@@ -79,11 +80,8 @@ def _strictly_before(left: Any, right: Any, label: str) -> None:
         raise ValueError(f"{label}: all earlier targets must be realized before the next origin; purge overlapping windows")
 
 
-def _scale(split: Any) -> tuple[float, float]:
-    mean, std = float(split.metadata["target_mean"]), float(split.metadata["target_std"])
-    if not np.isfinite(mean) or not np.isfinite(std) or std <= 0:
-        raise ValueError("Invalid shared target scaler")
-    return mean, std
+def _scale(split: Any) -> tuple[float, float, str, float, float]:
+    return target_scaler_signature(split.metadata)
 
 
 def _validate_splits(train: Any, selection: Any, evaluation: Any, calibration: Any | None) -> None:
@@ -240,11 +238,13 @@ def fit_predict(kind: str, train: Any, selection: Any, evaluation: Any, *,
     artifacts = _RunArtifacts(progress_path, model_directory)
     artifacts.progress("prepare_inputs", model=kind)
     x_train, x_select, x_eval = [flatten_inputs(split) for split in (train, selection, evaluation)]
-    mean, std = _scale(train)
+    mean, std, transform_kind, _, _ = _scale(train)
+    target_space = "shared_standardized_asinh_price" if transform_kind == "asinh" else "shared_standardized_price"
     metadata = {"model": kind, "task": task, "seed": seed, "input_blocks": sorted(train.inputs),
                 "feature_count": x_train.shape[1], "selection_metric": metric,
-                "selection_score_space": "shared_standardized_price",
-                "prediction_space": "raw_rrp", "target_training_space": "shared_standardized_price",
+                "selection_score_space": target_space,
+                "prediction_space": "raw_rrp", "target_training_space": target_space,
+                "price_transform": transform_kind,
                 "quantile_levels": q.tolist() if task == "quantile" else None,
                 "point_definition": "q50_after_common_sort" if task == "quantile" else "l1_point",
                 "quantile_crossing_correction": "scoring_layer_sort" if task == "quantile" else None,
@@ -276,7 +276,7 @@ def fit_predict(kind: str, train: Any, selection: Any, evaluation: Any, *,
             q=q, task=task, metric=metric, seed=seed, max_rounds=max_rounds,
             interval=interval, patience=patience, learning_rate=learning_rate,
             n_jobs=n_jobs, parameters=p, artifacts=artifacts)
-        raw = predicted * std + mean
+        raw = invert_target_values(predicted, train.metadata)
         quantiles = raw if task == "quantile" else None
         point = np.sort(quantiles, axis=-1)[..., np.flatnonzero(q == 0.5)[0]] if quantiles is not None else raw
         metadata.update(selected_rounds=selected, selection_trace=trace, max_fitted_rounds=max_rounds,
@@ -308,7 +308,7 @@ def fit_predict(kind: str, train: Any, selection: Any, evaluation: Any, *,
         if not active.any():
             break
     selected = int(selected[0]) if scope == "shared" else selected.tolist()
-    raw = predict(x_eval, selected) * std + mean
+    raw = invert_target_values(predict(x_eval, selected), train.metadata)
     quantiles = raw if task == "quantile" else None
     point = np.sort(quantiles, axis=-1)[..., np.flatnonzero(q == 0.5)[0]] if quantiles is not None else raw
     metadata.update(selected_rounds=selected, selection_trace=trace, max_fitted_rounds=max_rounds,
