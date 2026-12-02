@@ -1,8 +1,15 @@
 """Equal-budget, development-only HPO runner for fair baseline comparisons.
 
-All trials fit strictly on ``train`` and score strictly on ``selection`` in
-raw RRP ($/MWh) using the common five-quantile QS (2 * mean pinball). No test
+All trials fit strictly on ``train`` and score strictly on a unified dev
+evaluation slice (either explicit ``hpo_eval`` or the purged tail of
+``selection``) in raw RRP ($/MWh) using the common five-quantile QS. No test
 split is ever loaded, predicted on, or inspected by HPO.
+
+Supports:
+- Incremental per-trial JSON persistence and flushed progress logs
+- Per-trial raw prediction NPZ saving for post-hoc diagnostics
+- Identical ``hpo_eval`` window across all models including ``lear_cp``
+- Multi-seed secondary dev evaluation on ``calibration`` (2022H2)
 """
 from __future__ import annotations
 
@@ -22,6 +29,13 @@ from .aligned_runner import fit_neural
 from .aligned_scoring import QUANTILE_LEVELS, make_prediction_artifact, score_predictions
 
 DEFAULT_HPO_BUDGET = 12
+
+
+def _atomic_write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(payload, indent=2) + "\n")
+    tmp.replace(path)
 
 
 def _slice_split(split: AlignedSplit, start: int, stop: int, *, label: str) -> AlignedSplit:
@@ -55,6 +69,23 @@ def purge_split_for_hpo(selection: AlignedSplit, *, early_stop_fraction: float =
         _slice_split(selection, 0, cut, label="selection_early_stop"),
         _slice_split(selection, int(later[0]), n, label="selection_hpo_eval"),
     )
+
+
+def purge_three_way_for_hpo(
+    selection: AlignedSplit,
+    *,
+    early_stop_fraction: float = 0.6,
+    lear_early_fraction: float = 0.55,
+) -> tuple[AlignedSplit, AlignedSplit, AlignedSplit]:
+    """Partition ``selection`` so ``hpo_eval`` is identical to ``purge_split_for_hpo``."""
+    pre_eval, hpo_eval = purge_split_for_hpo(selection, early_stop_fraction=early_stop_fraction)
+    lear_early, lear_cal = purge_split_for_hpo(pre_eval, early_stop_fraction=lear_early_fraction)
+    return (
+        _slice_split(lear_early, 0, len(lear_early), label="selection_lear_early_stop"),
+        _slice_split(lear_cal, 0, len(lear_cal), label="selection_lear_calibration"),
+        hpo_eval,
+    )
+
 
 SEARCH_SPACES: dict[str, dict[str, list[Any]]] = {
     "lightgbm": {
@@ -118,9 +149,9 @@ SEARCH_SPACES: dict[str, dict[str, list[Any]]] = {
         "hidden_dims": [[128, 64], [256, 128]],
         "dropout_rate": [0.05, 0.1, 0.2],
         "use_batch_norm": [False, True],
-        "max_sigma": [0.35, 0.45, 0.6],
-        "max_lam": [0.8, 1.0, 1.3],
-        "max_mu": [0.6, 0.8, 1.0],
+        "max_sigma": [0.6, 1.0, 1.8],
+        "max_lam": [1.5, 3.0, 5.0],
+        "max_mu": [1.0, 1.5, 2.0],
         "selection_metric": ["qs5", "nll"],
         "lr_scheduler": ["none", "cosine"],
     },
@@ -165,8 +196,8 @@ DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
     },
     "ddnn_jsu": {
         "learning_rate": 3e-4, "weight_decay": 1e-4, "hidden_dims": [128, 64],
-        "dropout_rate": 0.1, "use_batch_norm": True, "max_sigma": 0.45, "max_lam": 1.0, "max_mu": 0.8,
-        "selection_metric": "qs5", "lr_scheduler": "cosine",
+        "dropout_rate": 0.1, "use_batch_norm": True, "max_sigma": 1.0,
+        "max_lam": 3.0, "max_mu": 1.5, "selection_metric": "qs5", "lr_scheduler": "cosine",
     },
     "lear_cp": {
         "calibration_mode": "asinh_cp", "include_daily_stats": True,
@@ -219,7 +250,7 @@ def _score_selection_raw(selection: AlignedSplit, quantiles: np.ndarray, *, mode
         quantile_levels=QUANTILE_LEVELS,
         metadata={
             "protocol_id": str(selection.metadata.get("protocol_id", "fair-hpo-v1")),
-            "split": "selection",
+            "split": str(selection.metadata.get("split", "selection")),
             "region": str(selection.metadata.get("region", "unknown")),
             "seed": seed,
             "model": model_kind,
@@ -236,6 +267,8 @@ def _score_selection_raw(selection: AlignedSplit, quantiles: np.ndarray, *, mode
         "qs": float(scores["quantile_score_proxy"]),
         "mae": float(scores["mae"]),
         "rmse_pooled": float(scores["rmse_pooled"]),
+        "coverage_80": float(scores["coverage_80"]),
+        "coverage_90": float(scores["coverage_90"]),
     }
 
 
@@ -252,12 +285,12 @@ def _run_single_trial(
     calibration: AlignedSplit | None = None,
     tree_overrides: dict[str, Any] | None = None,
     neural_overrides: dict[str, Any] | None = None,
-) -> dict[str, float]:
+) -> tuple[dict[str, float], np.ndarray, dict[str, Any]]:
     params = copy.deepcopy(trial_params)
     if model_kind in ("lightgbm", "xgboost"):
         tree_params = {
             "n_estimators": 2000, "early_stopping_rounds": 50,
-            "selection_interval": 1, "n_jobs": 4, "selection_metric": "pinball",
+            "selection_interval": 1, "n_jobs": 8, "selection_metric": "pinball",
         }
         if tree_overrides:
             tree_params.update(tree_overrides)
@@ -265,7 +298,12 @@ def _run_single_trial(
         if model_kind == "xgboost":
             tree_params["device"] = device
         pred = fit_predict(model_kind, train, selection, hpo_eval, seed=seed, params=tree_params)
-        return _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed)
+        return (
+            _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed),
+            np.asarray(pred.quantiles, dtype=np.float64),
+            {"selected_rounds": pred.metadata.get("selected_rounds")},
+        )
+
     if model_kind == "lear_cp":
         if calibration is None:
             raise ValueError("lear_cp HPO requires a chronological calibration split (between selection and hpo_eval)")
@@ -273,7 +311,11 @@ def _run_single_trial(
         if tree_overrides:
             lear_params.update(tree_overrides)
         pred = fit_predict("lear_cp", train, selection, hpo_eval, calibration=calibration, seed=seed, params=lear_params)
-        return _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed)
+        return (
+            _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed),
+            np.asarray(pred.quantiles, dtype=np.float64),
+            {"vst_mode": pred.metadata.get("vst_mode"), "calibration_mode": pred.metadata.get("calibration_mode")},
+        )
 
     cfg = copy.deepcopy(base_config)
     training = cfg.setdefault("training", {})
@@ -283,6 +325,7 @@ def _run_single_trial(
     lr = float(params.pop("learning_rate"))
     wd = float(params.pop("weight_decay", training.get("weight_decay", 1e-4)))
     lr_sched = params.pop("lr_scheduler", None)
+
     if model_kind == "ddnn_jsu":
         from .ddnn_jsu.model import fit_ddnn_jsu
         pred = fit_ddnn_jsu(
@@ -290,17 +333,39 @@ def _run_single_trial(
             seed=seed, epochs=epochs, batch_size=batch_size,
             learning_rate=lr, weight_decay=wd, patience=patience,
             device=device, params=params, lr_scheduler=lr_sched,
-            fit_internal_asinh=bool((neural_overrides or {}).get("fit_internal_asinh", True)),
+            fit_internal_asinh=bool((neural_overrides or {}).get("fit_internal_asinh", False)),
         )
-        return _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed)
+        hist = pred.metadata.get("training_history", {})
+        return (
+            _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed),
+            np.asarray(pred.quantiles, dtype=np.float64),
+            {"best_epoch": hist.get("best_epoch"), "epochs_executed": hist.get("epochs_executed"),
+             "vst_mode": pred.metadata.get("vst_mode")},
+        )
+
     cfg.setdefault("model_baselines", {})[model_kind] = params
-    quantiles, _, _ = fit_neural(
+    quantiles, _, meta = fit_neural(
         model_kind, train, selection, hpo_eval, cfg,
         seed=seed, epochs=epochs, batch_size=batch_size, learning_rate=lr,
         patience=patience, selection_metric="pinball", device=device,
         weight_decay=wd, lr_scheduler=lr_sched,
     )
-    return _score_selection_raw(hpo_eval, quantiles, model_kind=model_kind, seed=seed)
+    return (
+        _score_selection_raw(hpo_eval, quantiles, model_kind=model_kind, seed=seed),
+        np.asarray(quantiles, dtype=np.float64),
+        {"best_epoch": meta.get("best_epoch"), "epochs_executed": meta.get("epochs_executed")},
+    )
+
+
+def _save_trial_predictions(path: Path, split: AlignedSplit, quantiles: np.ndarray) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        path,
+        quantiles=np.asarray(quantiles, dtype=np.float64),
+        actual=np.asarray(split.actual, dtype=np.float64),
+        origin_unix=np.asarray(split.origin_unix, dtype=np.int64),
+        target_time_unix=np.asarray(split.target_time_unix, dtype=np.int64),
+    )
 
 
 def run_equal_budget_hpo(
@@ -317,55 +382,139 @@ def run_equal_budget_hpo(
     output_dir: Path | None = None,
     tree_overrides: dict[str, Any] | None = None,
     neural_overrides: dict[str, Any] | None = None,
+    save_trial_predictions: bool = True,
 ) -> dict[str, Any]:
-    """Run ``budget`` HPO trials on train/selection (or explicit hpo_eval) and return best config."""
+    """Run ``budget`` HPO trials on train/selection and incrementally persist results."""
     if model_kind == "lear_cp" and calibration is None:
-        early_stop_split, cal_and_eval = purge_split_for_hpo(selection, early_stop_fraction=0.45)
-        cal_split, hpo_eval_split = purge_split_for_hpo(cal_and_eval, early_stop_fraction=0.5)
+        if hpo_eval is None:
+            early_stop_split, cal_split, hpo_eval_split = purge_three_way_for_hpo(selection)
+        else:
+            early_stop_split, cal_split = purge_split_for_hpo(selection, early_stop_fraction=0.55)
+            hpo_eval_split = hpo_eval
     elif hpo_eval is None:
         early_stop_split, hpo_eval_split = purge_split_for_hpo(selection)
         cal_split = calibration
     else:
         early_stop_split, hpo_eval_split = selection, hpo_eval
         cal_split = calibration
+
     trials = sample_trials(model_kind, budget=budget, seed=seed)
     records = []
     best_record = None
+    out = Path(output_dir) if output_dir is not None else None
+
     for index, trial_params in enumerate(trials):
         started = time.monotonic()
-        metrics = _run_single_trial(
+        metrics, quantiles, diag = _run_single_trial(
             model_kind, trial_params, train, early_stop_split, hpo_eval_split, base_config,
-            seed=seed, device=device, calibration=cal_split, tree_overrides=tree_overrides,
-            neural_overrides=neural_overrides,
+            seed=seed, device=device, calibration=cal_split,
+            tree_overrides=tree_overrides, neural_overrides=neural_overrides,
         )
+        elapsed = time.monotonic() - started
         record = {
             "trial": index,
             "params": trial_params,
             "selection_metrics": metrics,
-            "seconds": time.monotonic() - started,
+            "diagnostics": diag,
+            "seconds": elapsed,
         }
         records.append(record)
         if best_record is None or metrics["qs"] < best_record["selection_metrics"]["qs"]:
             best_record = record
 
-    result = {
+        if out is not None:
+            if save_trial_predictions:
+                _save_trial_predictions(out / "trials" / f"trial_{index:02d}.npz", hpo_eval_split, quantiles)
+            snapshot = {
+                "model": model_kind,
+                "budget": int(budget),
+                "trials_executed": len(records),
+                "complete": len(records) == len(trials),
+                "seed": int(seed),
+                "selection_metric": "raw_rrp_quantile_score_proxy",
+                "price_transform": str(train.metadata.get("price_transform", "identity")),
+                "hpo_eval_sample_hash": str(hpo_eval_split.metadata.get("sample_hash", "")),
+                "best_trial": best_record["trial"],
+                "best_params": best_record["params"],
+                "best_selection_metrics": best_record["selection_metrics"],
+                "trials": records,
+            }
+            _atomic_write_json(out / "hpo_trials.json", snapshot)
+            _atomic_write_json(out / "best_params.json", best_record)
+
+        print(
+            f"[fair_hpo] {model_kind} trial={index + 1}/{len(trials)} "
+            f"qs={metrics['qs']:.3f} mae={metrics['mae']:.3f} rmse={metrics['rmse_pooled']:.3f} "
+            f"best_qs={best_record['selection_metrics']['qs']:.3f} (t={best_record['trial']}) "
+            f"diag={diag} ({elapsed:.1f}s)",
+            flush=True,
+        )
+
+    return {
         "model": model_kind,
         "budget": int(budget),
         "trials_executed": len(records),
+        "complete": True,
         "seed": int(seed),
         "selection_metric": "raw_rrp_quantile_score_proxy",
         "price_transform": str(train.metadata.get("price_transform", "identity")),
+        "hpo_eval_sample_hash": str(hpo_eval_split.metadata.get("sample_hash", "")),
         "best_trial": best_record["trial"],
         "best_params": best_record["params"],
         "best_selection_metrics": best_record["selection_metrics"],
         "trials": records,
     }
+
+
+def evaluate_frozen_on_dev(
+    model_kind: str,
+    best_params: dict[str, Any],
+    train: AlignedSplit,
+    selection: AlignedSplit,
+    dev_eval: AlignedSplit,
+    base_config: dict[str, Any],
+    *,
+    calibration: AlignedSplit | None = None,
+    seeds: tuple[int, ...] = (2026, 2027, 2028),
+    device: str = "cpu",
+    output_dir: Path | None = None,
+    tree_overrides: dict[str, Any] | None = None,
+    neural_overrides: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Evaluate one frozen HPO config across multiple seeds on a secondary dev split (e.g. 2022H2)."""
+    if dev_eval.metadata.get("split") == "test":
+        raise ValueError("evaluate_frozen_on_dev refuses to evaluate on the test split")
+    per_seed = []
+    for seed in seeds:
+        started = time.monotonic()
+        metrics, quantiles, diag = _run_single_trial(
+            model_kind, best_params, train, selection, dev_eval, base_config,
+            seed=int(seed), device=device, calibration=calibration,
+            tree_overrides=tree_overrides, neural_overrides=neural_overrides,
+        )
+        elapsed = time.monotonic() - started
+        row = {"seed": int(seed), "metrics": metrics, "diagnostics": diag, "seconds": elapsed}
+        per_seed.append(row)
+        if output_dir is not None:
+            out = Path(output_dir)
+            _save_trial_predictions(out / f"seed{seed}.npz", dev_eval, quantiles)
+    summary = {
+        "model": model_kind,
+        "dev_split": str(dev_eval.metadata.get("split", "calibration")),
+        "dev_sample_hash": str(dev_eval.metadata.get("sample_hash", "")),
+        "price_transform": str(train.metadata.get("price_transform", "identity")),
+        "params": best_params,
+        "seeds": list(seeds),
+        "qs_mean": float(np.mean([r["metrics"]["qs"] for r in per_seed])),
+        "qs_std": float(np.std([r["metrics"]["qs"] for r in per_seed], ddof=1)) if len(per_seed) > 1 else 0.0,
+        "mae_mean": float(np.mean([r["metrics"]["mae"] for r in per_seed])),
+        "mae_std": float(np.std([r["metrics"]["mae"] for r in per_seed], ddof=1)) if len(per_seed) > 1 else 0.0,
+        "rmse_mean": float(np.mean([r["metrics"]["rmse_pooled"] for r in per_seed])),
+        "per_seed": per_seed,
+    }
     if output_dir is not None:
-        out = Path(output_dir)
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "hpo_trials.json").write_text(json.dumps(result, indent=2) + "\n")
-        (out / "best_params.json").write_text(json.dumps(best_record, indent=2) + "\n")
-    return result
+        _atomic_write_json(Path(output_dir) / "dev_eval.json", summary)
+    return summary
 
 
 def main() -> None:
@@ -375,20 +524,38 @@ def main() -> None:
     parser.add_argument("--model", required=True, choices=tuple(SEARCH_SPACES))
     parser.add_argument("--budget", type=int, default=DEFAULT_HPO_BUDGET)
     parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--n-jobs", type=int, default=8)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--eval-2022h2", action="store_true",
+                        help="Also evaluate frozen best_params across seeds on 2022H2 (calibration split).")
+    parser.add_argument("--eval-seeds", type=int, nargs="+", default=[2026, 2027, 2028])
     args = parser.parse_args()
 
     from .datasets import load_forecast_config
     cfg = load_forecast_config(args.config)
+    split_names = ("train", "selection", "calibration") if args.eval_2022h2 else ("train", "selection")
+    end_key = "calibration" if args.eval_2022h2 else "selection"
     splits = build_aligned_splits(
-        cfg, args.region, split_names=("train", "selection"),
-        end_exclusive=cfg["data"]["split_boundaries"]["selection"]["end_exclusive"],
+        cfg, args.region, split_names=split_names,
+        end_exclusive=cfg["data"]["split_boundaries"][end_key]["end_exclusive"],
     )
-    run_equal_budget_hpo(
+    tree_ov = {"n_jobs": int(args.n_jobs)} if args.model in ("lightgbm", "xgboost") else None
+    result = run_equal_budget_hpo(
         args.model, splits["train"], splits["selection"], cfg,
-        budget=args.budget, seed=args.seed, device=args.device, output_dir=args.output,
+        budget=args.budget, seed=args.seed, device=args.device,
+        output_dir=args.output, tree_overrides=tree_ov,
     )
+    if args.eval_2022h2:
+        if args.model == "lear_cp":
+            early, cal = purge_split_for_hpo(splits["selection"], early_stop_fraction=0.55)
+        else:
+            early, cal = splits["selection"], None
+        evaluate_frozen_on_dev(
+            args.model, result["best_params"], splits["train"], early, splits["calibration"], cfg,
+            calibration=cal, seeds=tuple(args.eval_seeds), device=args.device,
+            output_dir=args.output / "dev_2022h2", tree_overrides=tree_ov,
+        )
 
 
 if __name__ == "__main__":

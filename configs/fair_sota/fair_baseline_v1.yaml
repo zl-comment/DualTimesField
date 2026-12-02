@@ -1,4 +1,5 @@
-# Fair SOTA baseline configuration: opt-in asinh VST + nonlinear exogenous fusion + equal-budget HPO.
+# Fair SOTA baseline configuration: raw-price (identity) space for pinball/JSU/trees + nonlinear fusion + equal-budget HPO.
+# LEAR automatically applies internal training-fitted asinh VST for L2 Lasso stability.
 # Strictly development-stage until HPO configs are frozen on selection/D1-D2.
 data:
   timezone: Australia/Brisbane
@@ -10,7 +11,7 @@ data:
   - rrp_aud_per_mwh
   - total_demand_mw
   target_column: rrp_aud_per_mwh
-  price_transform: asinh
+  price_transform: identity
   quantile_target: transformed
   split_names:
   - train

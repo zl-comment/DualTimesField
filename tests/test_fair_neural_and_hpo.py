@@ -76,3 +76,43 @@ def test_plain_mlp_supports_multilayer_and_equal_budget_hpo(tmp_path):
     )
     assert res_lgb["trials_executed"] == 3
     assert len(sample_trials("patchtst", budget=12, seed=2026)) == 12
+
+
+def test_hpo_saves_incremental_predictions_and_aligns_lear_eval_window_and_2022h2_dev_eval(tmp_path):
+    from forecasting.fair_hpo import evaluate_frozen_on_dev, purge_split_for_hpo, purge_three_way_for_hpo
+    train, selection, evaluation = make_synthetic_splits()
+    # Build longer selection split (40 origins) so three-way purge is valid
+    rng = np.random.default_rng(19)
+    n, L, H = 40, 16, 6
+    origins = np.arange(500, 500 + n * H, H, dtype=np.int64) * 3600
+    long_sel = AlignedSplit(
+        {k: rng.normal(size=(n, *v.shape[1:])).astype(np.float32) for k, v in selection.inputs.items()},
+        rng.normal(50.0, 15.0, size=(n, H)).astype(np.float64),
+        origins, origins[:, None] + np.arange(H, dtype=np.int64) * 3600,
+        selection.metadata, rng.normal(size=(n, H)).astype(np.float32),
+    )
+    _, hpo_ev_std = purge_split_for_hpo(long_sel)
+    _, _, hpo_ev_lear = purge_three_way_for_hpo(long_sel)
+    assert hpo_ev_std.metadata["sample_hash"] == hpo_ev_lear.metadata["sample_hash"]
+
+    res = run_equal_budget_hpo(
+        "lear_cp", train, long_sel, {}, budget=2, seed=2026,
+        output_dir=tmp_path / "lear_hpo",
+        tree_overrides={"alphas": [0.1, 0.01]},
+    )
+    assert res["hpo_eval_sample_hash"] == hpo_ev_std.metadata["sample_hash"]
+    assert (tmp_path / "lear_hpo/trials/trial_00.npz").is_file()
+    assert (tmp_path / "lear_hpo/trials/trial_01.npz").is_file()
+
+    # Secondary dev evaluation on evaluation (mimicking 2022H2 calibration split)
+    dev_res = evaluate_frozen_on_dev(
+        "mlp", {"hidden": 32, "layers": 1, "dropout": 0.0, "use_layer_norm": False,
+                "learning_rate": 1e-3, "weight_decay": 1e-4, "lr_scheduler": "none"},
+        train, selection, evaluation, {"training": {}},
+        seeds=(2026, 2027), device="cpu", output_dir=tmp_path / "dev_eval",
+        neural_overrides={"epochs": 2, "patience": 2, "batch_size": 8},
+    )
+    assert (tmp_path / "dev_eval/dev_eval.json").is_file()
+    assert (tmp_path / "dev_eval/seed2026.npz").is_file()
+    assert (tmp_path / "dev_eval/seed2027.npz").is_file()
+    assert len(dev_res["per_seed"]) == 2

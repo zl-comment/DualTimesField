@@ -79,7 +79,8 @@ def test_lear_is_registered_and_beats_raw_lasso_on_heavy_tailed_spikes():
         "lear_cp", train, sel, ev, calibration=cal,
         params={"calibration_mode": "asinh_cp"},
     )
-    assert lear.metadata["paper_lear_recipe"] is True
+    assert lear.metadata["paper_lear_recipe"] is False
+    assert lear.metadata["lear_adaptation"] == "rolling_24h_asinh_per_horizon_lasso_cp"
     assert lear.metadata["vst_mode"] == "internal_train_asinh"
     assert len(lear.metadata["selected_alphas"]) == 6
     assert np.isfinite(lear.quantiles).all()
