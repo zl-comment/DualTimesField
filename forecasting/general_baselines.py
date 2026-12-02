@@ -18,6 +18,10 @@ def build(kind: str, example: dict, **parameters) -> nn.Module:
                   history_exog_dim=history_exog_dim)
     if common.keys() & parameters.keys():
         raise ValueError('Input dimensions are determined by the shared batch')
+    if kind in ("dlinear", "patchtst", "linear") and parameters.get("adapter_type") == "nonlinear":
+        common["history_calendar_dim"] = (
+            example["history_calendar"].shape[-1] if "history_calendar" in example else 0
+        )
     common.update(parameters)
     if kind == "dlinear":
         return DLinear(**common)

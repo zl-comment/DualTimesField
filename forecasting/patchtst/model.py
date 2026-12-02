@@ -23,7 +23,7 @@ import math
 import torch
 from torch import nn
 
-from ..common.neural import QUANTILES, QuantileBaseline, KnownInputAdapter, _known_future, pinball
+from ..common.neural import QUANTILES, QuantileBaseline, KnownInputAdapter, build_input_adapter, _known_future, pinball
 
 
 class RevIN(nn.Module):
@@ -82,7 +82,9 @@ class PatchTST(QuantileBaseline):
 
     def __init__(self, input_hours: int, output_hours: int, future_dim: int, history_exog_dim: int,
                  patch: int = 16, stride: int = 8, d_model: int = 128, heads: int = 16, layers: int = 3,
-                 d_ff: int = 256, dropout: float = 0.2, adapter: bool = True):
+                 d_ff: int = 256, dropout: float = 0.2, adapter: bool = True,
+                 adapter_type: str = "linear", adapter_hidden: int = 64,
+                 adapter_dropout: float = 0.1, history_calendar_dim: int = 0):
         super().__init__()
         self.output_hours, self.patch, self.stride = output_hours, patch, stride
         patches = (input_hours - patch) // stride + 1 + 1  # "end" padding adds one patch
@@ -92,7 +94,13 @@ class PatchTST(QuantileBaseline):
         self.dropout = nn.Dropout(dropout)
         self.layers = nn.ModuleList(PatchTSTLayer(d_model, heads, d_ff, dropout) for _ in range(layers))
         self.head = nn.Linear(patches * d_model, output_hours * len(QUANTILES))
-        self.adapter = KnownInputAdapter(future_dim, history_exog_dim, input_hours, output_hours) if adapter else None
+        self.adapter = (
+            build_input_adapter(
+                adapter_type, future_dim, history_exog_dim, input_hours, output_hours,
+                history_calendar_dim=history_calendar_dim, hidden_dim=adapter_hidden, dropout=adapter_dropout,
+            )
+            if adapter else None
+        )
 
     def forward(self, batch: dict) -> torch.Tensor:
         price, stats = self.revin.normalize(batch["history_values"][..., 0])

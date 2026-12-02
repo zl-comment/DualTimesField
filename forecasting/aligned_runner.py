@@ -37,7 +37,7 @@ TREE_MODELS = ('xgboost', 'lightgbm', 'lasso_arx72_cp')
 def _native_batch(batch):
     # Layout mapping belongs to the model adapter. It preserves all values of
     # the canonical blocks and does not fit or recompute any feature transform.
-    result = {k: batch[k] for k in INPUT_KEYS}
+    result = {k: batch[k] for k in batch if k in INPUT_KEYS}
     result['ctf_exogenous'] = torch.cat(
         [result['ctf_exogenous'], result['quantile_exogenous']], dim=-1)
     return result
@@ -150,7 +150,8 @@ def _predict(model, kind, split, device, batch_size, *, loader=None):
 def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
                epochs=100, batch_size=32, learning_rate=1e-3, patience=15,
                selection_metric='pinball', device='cpu', checkpoint_path=None,
-               progress_path=None, preload_batches='auto'):
+               progress_path=None, preload_batches='auto',
+               weight_decay=None, lr_scheduler=None):
     """Fit on train; choose on selection; evaluation labels never select weights.
 
     Optional best checkpoints preserve inference weights, input shapes and the
@@ -235,8 +236,20 @@ def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
     model.to(device)
     if criterion is not None:
         criterion.to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate,
-                                 weight_decay=config['training'].get('weight_decay', 1e-5))
+    resolved_wd = float(config.get('training', {}).get('weight_decay', 1e-5)
+                        if weight_decay is None else weight_decay)
+    if not np.isfinite(resolved_wd) or resolved_wd < 0:
+        raise ValueError('weight_decay must be finite and non-negative')
+    if lr_scheduler not in (None, 'none', 'cosine', 'plateau'):
+        raise ValueError(f'Unsupported lr_scheduler: {lr_scheduler}')
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=resolved_wd)
+    scheduler = (
+        torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
+        if lr_scheduler == 'cosine'
+        else torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=max(1, patience // 3))
+        if lr_scheduler == 'plateau'
+        else None
+    )
     levels = torch.tensor(QUANTILE_LEVELS, dtype=torch.float32, device=device)
     best_value, best_epoch, best_state, stale = float('inf'), -1, None, 0
     curve = []
@@ -312,6 +325,11 @@ def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
             'selection_metric': selection_metric, 'best_epoch': best_epoch,
             'best_selection_value': best_value, 'stale_epochs': stale,
             'seconds': time.monotonic() - epoch_started})
+        if scheduler is not None:
+            if lr_scheduler == 'plateau':
+                scheduler.step(value)
+            else:
+                scheduler.step()
         if stale >= patience:
             stop_reason = 'early_stopping'
             break
@@ -336,7 +354,8 @@ def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
                 'price_transform': str(train.metadata.get('price_transform', 'identity')),
                 'internal_loss': 'native_full_loss' if criterion is not None else 'pinball',
                 'input_mapping': 'shared_blocks_model_native_fusion',
-                'native_unused_blocks': [] if kind in ('mlp', 'timexer', 'pricefm') else ['history_calendar']}
+                'weight_decay': resolved_wd, 'lr_scheduler': lr_scheduler,
+                'native_unused_blocks': [] if (kind in ('mlp', 'timexer', 'pricefm') or getattr(getattr(model, 'adapter', None), 'uses_history_calendar', False)) else ['history_calendar']}
     if hasattr(model, 'provenance'):
         metadata['model_provenance'] = model.provenance
     _write_progress(progress_path, {'event': 'complete', 'best_epoch': best_epoch,

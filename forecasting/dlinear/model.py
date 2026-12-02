@@ -16,7 +16,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from ..common.neural import QUANTILES, QuantileBaseline, KnownInputAdapter, _known_future, pinball
+from ..common.neural import QUANTILES, QuantileBaseline, KnownInputAdapter, build_input_adapter, _known_future, pinball
 
 
 class MovingAverage(nn.Module):
@@ -36,7 +36,9 @@ class DLinear(QuantileBaseline):
     """Series decomposition with one linear layer per component (moving average 25)."""
 
     def __init__(self, input_hours: int, output_hours: int, future_dim: int, history_exog_dim: int,
-                 kernel: int = 25, decomposition: bool = True, adapter: bool = True):
+                 kernel: int = 25, decomposition: bool = True, adapter: bool = True,
+                 adapter_type: str = "linear", adapter_hidden: int = 64,
+                 adapter_dropout: float = 0.1, history_calendar_dim: int = 0):
         super().__init__()
         self.output_hours = output_hours
         self.decompose = MovingAverage(kernel) if decomposition else None
@@ -46,7 +48,13 @@ class DLinear(QuantileBaseline):
         # DLinear initializes both maps to the mean of the window.
         for layer in (self.seasonal, self.trend):
             nn.init.constant_(layer.weight, 1.0 / input_hours)
-        self.adapter = KnownInputAdapter(future_dim, history_exog_dim, input_hours, output_hours) if adapter else None
+        self.adapter = (
+            build_input_adapter(
+                adapter_type, future_dim, history_exog_dim, input_hours, output_hours,
+                history_calendar_dim=history_calendar_dim, hidden_dim=adapter_hidden, dropout=adapter_dropout,
+            )
+            if adapter else None
+        )
 
     def forward(self, batch: dict) -> torch.Tensor:
         price = batch["history_values"][..., 0]

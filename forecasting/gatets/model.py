@@ -20,7 +20,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from ..common.neural import KnownInputAdapter, _known_future
+from ..common.neural import KnownInputAdapter, build_input_adapter, _known_future
 from .vendor.new_moe import MoETransformerForecaster
 
 UPSTREAM_REPOSITORY = "https://github.com/ruiite/MOE_time_series"
@@ -44,7 +44,9 @@ class GateTSQuantileForecaster(nn.Module):
     """Unmodified official backbone plus a quantile-sized output projection."""
 
     def __init__(self, input_hours: int, output_hours: int, future_dim: int = 0,
-                 history_exog_dim: int = 0, *, adapter: bool = False, **parameters):
+                 history_exog_dim: int = 0, *, adapter: bool = False,
+                 adapter_type: str = "linear", adapter_hidden: int = 64,
+                 adapter_dropout: float = 0.1, history_calendar_dim: int = 0, **parameters):
         super().__init__()
         if parameters.keys() - OFFICIAL_DEFAULTS.keys():
             raise ValueError(f'Unsupported GateTS parameters: {sorted(parameters.keys() - OFFICIAL_DEFAULTS.keys())}')
@@ -56,9 +58,13 @@ class GateTSQuantileForecaster(nn.Module):
             target_size=output_hours * len(QUANTILES),
             **settings,
         )
-        self.adapter = (KnownInputAdapter(future_dim, history_exog_dim,
-                                         input_hours, output_hours)
-                        if adapter else None)
+        self.adapter = (
+            build_input_adapter(
+                adapter_type, future_dim, history_exog_dim, input_hours, output_hours,
+                history_calendar_dim=history_calendar_dim, hidden_dim=adapter_hidden, dropout=adapter_dropout,
+            )
+            if adapter else None
+        )
         self.provenance = {
             "repository": UPSTREAM_REPOSITORY,
             "commit": UPSTREAM_COMMIT,
@@ -93,9 +99,10 @@ def build_gatets(kind: str, example: dict[str, torch.Tensor], **parameters) -> n
         raise ValueError("GateTS expects batched history and future calendar tensors")
     use_adapter = kind == "gatets_adapter"
     future_dim = _known_future(example).shape[-1] if use_adapter else 0
+    cal_dim = example["history_calendar"].shape[-1] if (use_adapter and "history_calendar" in example) else 0
     return GateTSQuantileForecaster(
         input_hours=history.shape[1], output_hours=calendar.shape[1],
         future_dim=future_dim, history_exog_dim=history.shape[-1] - 1,
-        adapter=use_adapter,
+        adapter=use_adapter, history_calendar_dim=cal_dim,
         **parameters,
     )
