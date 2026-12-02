@@ -72,8 +72,15 @@ def combine_splits_chronologically(splits: Sequence[AlignedSplit]) -> CombinedTi
     first_ds = getattr(splits[0], "dataset", None)
     if first_ds is not None and "predispatch_rrp" in getattr(first_ds, "future_exogenous_feature_names", ()):
         pd_idx = list(first_ds.future_exogenous_feature_names).index("predispatch_rrp")
-        stdzr = first_ds.future_exogenous_standardizer
+        stdzr = getattr(first_ds, "future_exogenous_full_standardizer", None)
+        if stdzr is None:
+            stdzr = getattr(first_ds, "future_exogenous_standardizer", None)
         if stdzr is not None:
+            if pd_idx >= len(stdzr.mean) or pd_idx >= len(stdzr.std):
+                raise ValueError(
+                    f"future_exogenous standardizer length ({len(stdzr.mean)}) does not cover "
+                    f"predispatch_rrp column index {pd_idx}; expected full concatenated standardizer."
+                )
             raw_pd_std = inputs["future_exogenous"][..., pd_idx].astype(np.float64) * float(stdzr.std[pd_idx]) + float(stdzr.mean[pd_idx])
             # In identity splits raw_pd_std is already raw AUD/MWh; in asinh splits invert the split's PriceTransform.
             if splits[0].metadata.get("price_transform", "identity") == "asinh":

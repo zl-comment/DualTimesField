@@ -414,6 +414,7 @@ class AEMOForecastDataset(Dataset):
         self.exogenous_imputation_contracts: dict[str, str] = {}
         self.future_exogenous_feature_names: tuple[str, ...] = ()
         self.future_exogenous_standardizer = None
+        self.future_exogenous_full_standardizer = None
         self.future_exogenous_by_origin: dict[int, np.ndarray] = {}
         if config.get("future_exogenous", {}).get("enabled", False):
             (
@@ -421,6 +422,7 @@ class AEMOForecastDataset(Dataset):
                 self.future_exogenous_standardizer,
                 self.future_exogenous_by_origin,
             ) = self._load_forecast_exogenous(frame, config, region, "future_exogenous")
+            self.future_exogenous_full_standardizer = self.future_exogenous_standardizer
         # AEMO predispatch forecasts, appended to the future exogenous inputs so
         # that every reader of those inputs (DGF heads, gate, linear base, and
         # the baselines) sees them.
@@ -429,8 +431,23 @@ class AEMOForecastDataset(Dataset):
                 continue
             if not self.future_exogenous_by_origin:
                 raise ValueError(f"{block} needs future_exogenous")
-            names, _, appended = self._load_forecast_exogenous(frame, config, region, block)
+            names, appended_stdzr, appended = self._load_forecast_exogenous(frame, config, region, block)
             self.future_exogenous_feature_names += names
+            if self.future_exogenous_full_standardizer is not None and appended_stdzr is not None:
+                self.future_exogenous_full_standardizer = Standardizer(
+                    mean=np.concatenate(
+                        [
+                            np.atleast_1d(self.future_exogenous_full_standardizer.mean),
+                            np.atleast_1d(appended_stdzr.mean),
+                        ]
+                    ),
+                    std=np.concatenate(
+                        [
+                            np.atleast_1d(self.future_exogenous_full_standardizer.std),
+                            np.atleast_1d(appended_stdzr.std),
+                        ]
+                    ),
+                )
             self.future_exogenous_by_origin = {
                 origin: np.concatenate([values, appended[origin]], axis=-1).astype(np.float32)
                 for origin, values in self.future_exogenous_by_origin.items()

@@ -103,3 +103,33 @@ def test_rolling_lear_adapts_asinh_scale_and_tracks_regime_shift():
     assert 150.0 < float(np.median(res["point"])) < 450.0
     assert res["metrics"]["qs"] < 80.0
     assert res["metrics"]["coverage_90"] >= 0.70
+
+
+def test_combine_splits_uses_full_future_exogenous_standardizer_for_appended_blocks():
+    from types import SimpleNamespace
+    from forecasting.datasets import Standardizer
+
+    splits = make_regime_shift_timeline()
+    raw_pd = np.linspace(40.0, 220.0, splits[0].inputs["future_exogenous"].shape[0], dtype=np.float64)
+    pd_mean, pd_std = 85.0, 25.0
+    # Mimic datasets.py: base block stdzr has len 1, while full stdzr covers appended predispatch_rrp at index 1.
+    for split in splits:
+        n, h, _ = split.inputs["future_exogenous"].shape
+        col0 = split.inputs["future_exogenous"][..., :1]
+        pd_vals = ((np.broadcast_to(raw_pd[:n, None], (n, h)) - pd_mean) / pd_std)[..., None].astype(np.float32)
+        extra = np.zeros((n, h, 1), dtype=np.float32)
+        split.inputs["future_exogenous"] = np.concatenate([col0, pd_vals, extra], axis=-1)
+        split.dataset = SimpleNamespace(
+            future_exogenous_feature_names=("max_spare_capacity_mw", "predispatch_rrp", "predispatch_total_demand_mw"),
+            future_exogenous_standardizer=Standardizer(mean=np.array([1000.0]), std=np.array([200.0])),
+            future_exogenous_full_standardizer=Standardizer(
+                mean=np.array([1000.0, pd_mean, 5000.0]),
+                std=np.array([200.0, pd_std, 800.0]),
+            ),
+        )
+
+    timeline = combine_splits_chronologically(splits)
+    assert timeline.predispatch_rrp_index == 1
+    assert timeline.raw_predispatch_rrp is not None
+    expected_first = np.broadcast_to(raw_pd[: len(splits[0]), None], (len(splits[0]), 4))
+    np.testing.assert_allclose(timeline.raw_predispatch_rrp[: len(splits[0])], expected_first, rtol=1e-5, atol=1e-3)
