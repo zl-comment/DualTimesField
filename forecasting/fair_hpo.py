@@ -31,6 +31,19 @@ from .aligned_scoring import QUANTILE_LEVELS, make_prediction_artifact, score_pr
 DEFAULT_HPO_BUDGET = 12
 
 
+
+def _device_metadata(device: str) -> dict[str, Any]:
+    import torch
+    info: dict[str, Any] = {"device_requested": str(device), "torch_version": torch.__version__}
+    if str(device).startswith("cuda") and torch.cuda.is_available():
+        dev = torch.device(device)
+        idx = dev.index if dev.index is not None else torch.cuda.current_device()
+        info["device_resolved"] = f"cuda:{idx}"
+        info["cuda_device_name"] = torch.cuda.get_device_name(idx)
+    else:
+        info["device_resolved"] = str(device)
+    return info
+
 def _atomic_write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -161,6 +174,14 @@ SEARCH_SPACES: dict[str, dict[str, list[Any]]] = {
         "tol": [1e-4, 1e-3],
         "max_iter": [5000, 10000],
     },
+    "full": {
+        "learning_rate": [1e-4, 3e-4, 1e-3],
+        "weight_decay": [1e-5, 1e-4, 1e-3],
+        "hidden_dim": [64, 96],
+        "num_layers": [2, 3],
+        "calibrator_hidden": [32, 64],
+        "lr_scheduler": ["none", "cosine"],
+    },
 }
 
 DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
@@ -202,6 +223,10 @@ DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
     "lear_cp": {
         "calibration_mode": "asinh_cp", "include_daily_stats": True,
         "tol": 1e-4, "max_iter": 5000,
+    },
+    "full": {
+        "learning_rate": 3e-4, "weight_decay": 1e-4, "hidden_dim": 64,
+        "num_layers": 3, "calibrator_hidden": 32, "lr_scheduler": "cosine",
     },
 }
 
@@ -343,7 +368,10 @@ def _run_single_trial(
              "vst_mode": pred.metadata.get("vst_mode")},
         )
 
-    cfg.setdefault("model_baselines", {})[model_kind] = params
+    if model_kind == "full":
+        cfg.setdefault("model", {}).update(params)
+    else:
+        cfg.setdefault("model_baselines", {})[model_kind] = params
     quantiles, _, meta = fit_neural(
         model_kind, train, selection, hpo_eval, cfg,
         seed=seed, epochs=epochs, batch_size=batch_size, learning_rate=lr,
@@ -431,6 +459,7 @@ def run_equal_budget_hpo(
                 "trials_executed": len(records),
                 "complete": len(records) == len(trials),
                 "seed": int(seed),
+                "device": _device_metadata(device),
                 "selection_metric": "raw_rrp_quantile_score_proxy",
                 "price_transform": str(train.metadata.get("price_transform", "identity")),
                 "hpo_eval_sample_hash": str(hpo_eval_split.metadata.get("sample_hash", "")),
@@ -456,6 +485,7 @@ def run_equal_budget_hpo(
         "trials_executed": len(records),
         "complete": True,
         "seed": int(seed),
+        "device": _device_metadata(device),
         "selection_metric": "raw_rrp_quantile_score_proxy",
         "price_transform": str(train.metadata.get("price_transform", "identity")),
         "hpo_eval_sample_hash": str(hpo_eval_split.metadata.get("sample_hash", "")),
@@ -504,6 +534,7 @@ def evaluate_frozen_on_dev(
         "dev_sample_hash": str(dev_eval.metadata.get("sample_hash", "")),
         "price_transform": str(train.metadata.get("price_transform", "identity")),
         "params": best_params,
+        "device": _device_metadata(device),
         "seeds": list(seeds),
         "qs_mean": float(np.mean([r["metrics"]["qs"] for r in per_seed])),
         "qs_std": float(np.std([r["metrics"]["qs"] for r in per_seed], ddof=1)) if len(per_seed) > 1 else 0.0,
@@ -514,6 +545,116 @@ def evaluate_frozen_on_dev(
     }
     if output_dir is not None:
         _atomic_write_json(Path(output_dir) / "dev_eval.json", summary)
+    return summary
+
+
+
+
+PREDECLARED_TOPK_RULE = (
+    "Among the top-K distinct HPO trials ranked by 2022H1 hpo_eval QS (ascending), "
+    "evaluate each across --eval-seeds on 2022H2 (calibration split) and select the "
+    "finalist with the lowest 3-seed mean 2022H2 QS (tie-breaker: lowest 2022H1 QS, then trial index)."
+)
+
+
+def evaluate_topk_on_dev(
+    model_kind: str,
+    hpo_result: dict[str, Any],
+    train: AlignedSplit,
+    selection: AlignedSplit,
+    dev_eval: AlignedSplit,
+    base_config: dict[str, Any],
+    *,
+    topk: int = 3,
+    calibration: AlignedSplit | None = None,
+    seeds: tuple[int, ...] = (2026, 2027, 2028),
+    device: str = "cpu",
+    output_dir: Path | None = None,
+    tree_overrides: dict[str, Any] | None = None,
+    neural_overrides: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Evaluate top-K HPO trials across multiple seeds on 2022H2 using a pre-declared frozen rule."""
+    if topk < 1:
+        raise ValueError("topk must be >= 1")
+    if dev_eval.metadata.get("split") == "test":
+        raise ValueError("evaluate_topk_on_dev refuses to evaluate on the test split")
+    ranked = sorted(
+        hpo_result["trials"],
+        key=lambda r: (float(r["selection_metrics"]["qs"]), int(r["trial"])),
+    )[:topk]
+
+    candidates = []
+    out = Path(output_dir) if output_dir is not None else None
+    for rank_idx, record in enumerate(ranked, start=1):
+        trial_idx = int(record["trial"])
+        cand_dir = (out / f"rank_{rank_idx}_trial_{trial_idx:02d}") if out is not None else None
+        dev_summary = evaluate_frozen_on_dev(
+            model_kind,
+            record["params"],
+            train,
+            selection,
+            dev_eval,
+            base_config,
+            calibration=calibration,
+            seeds=seeds,
+            device=device,
+            output_dir=cand_dir,
+            tree_overrides=tree_overrides,
+            neural_overrides=neural_overrides,
+        )
+        candidates.append({
+            "hpo_rank": rank_idx,
+            "trial": trial_idx,
+            "params": record["params"],
+            "hpo_eval_metrics": record["selection_metrics"],
+            "dev_2022h2": dev_summary,
+        })
+        print(
+            f"[fair_hpo/2022H2] {model_kind} hpo_rank={rank_idx} trial={trial_idx} "
+            f"hpo_qs={record['selection_metrics']['qs']:.3f} -> "
+            f"2022h2_qs={dev_summary['qs_mean']:.3f}+/-{dev_summary['qs_std']:.3f} "
+            f"2022h2_mae={dev_summary['mae_mean']:.3f}+/-{dev_summary['mae_std']:.3f}",
+            flush=True,
+        )
+
+    winner = min(
+        candidates,
+        key=lambda c: (
+            float(c["dev_2022h2"]["qs_mean"]),
+            float(c["hpo_eval_metrics"]["qs"]),
+            int(c["trial"]),
+        ),
+    )
+    summary = {
+        "model": model_kind,
+        "selection_rule": PREDECLARED_TOPK_RULE,
+        "topk": int(topk),
+        "seeds": list(seeds),
+        "device": _device_metadata(device),
+        "price_transform": str(train.metadata.get("price_transform", "identity")),
+        "hpo_eval_sample_hash": str(hpo_result.get("hpo_eval_sample_hash", "")),
+        "dev_sample_hash": str(dev_eval.metadata.get("sample_hash", "")),
+        "selected_trial": winner["trial"],
+        "selected_hpo_rank": winner["hpo_rank"],
+        "selected_params": winner["params"],
+        "selected_hpo_eval_metrics": winner["hpo_eval_metrics"],
+        "selected_dev_2022h2": winner["dev_2022h2"],
+        "candidates": candidates,
+    }
+    if out is not None:
+        _atomic_write_json(out / "topk_2022h2_summary.json", summary)
+        _atomic_write_json(out.parent / "frozen_best.json", {
+            "model": model_kind,
+            "selection_rule": PREDECLARED_TOPK_RULE,
+            "selected_trial": winner["trial"],
+            "selected_hpo_rank": winner["hpo_rank"],
+            "params": winner["params"],
+            "hpo_eval_metrics": winner["hpo_eval_metrics"],
+            "dev_2022h2_summary": {
+                k: winner["dev_2022h2"][k]
+                for k in ("qs_mean", "qs_std", "mae_mean", "mae_std", "rmse_mean", "seeds", "device")
+            },
+        })
     return summary
 
 
@@ -528,14 +669,18 @@ def main() -> None:
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--eval-2022h2", action="store_true",
-                        help="Also evaluate frozen best_params across seeds on 2022H2 (calibration split).")
+                        help="Evaluate top-K HPO finalists across seeds on 2022H2 (calibration split).")
+    parser.add_argument("--eval-2022h2-topk", type=int, default=0,
+                        help="Number of top HPO finalists to evaluate on 2022H2 (implies --eval-2022h2; default 3 if --eval-2022h2).")
     parser.add_argument("--eval-seeds", type=int, nargs="+", default=[2026, 2027, 2028])
     args = parser.parse_args()
 
+    topk = args.eval_2022h2_topk if args.eval_2022h2_topk > 0 else (3 if args.eval_2022h2 else 0)
+    run_2022h2 = topk > 0
     from .datasets import load_forecast_config
     cfg = load_forecast_config(args.config)
-    split_names = ("train", "selection", "calibration") if args.eval_2022h2 else ("train", "selection")
-    end_key = "calibration" if args.eval_2022h2 else "selection"
+    split_names = ("train", "selection", "calibration") if run_2022h2 else ("train", "selection")
+    end_key = "calibration" if run_2022h2 else "selection"
     splits = build_aligned_splits(
         cfg, args.region, split_names=split_names,
         end_exclusive=cfg["data"]["split_boundaries"][end_key]["end_exclusive"],
@@ -546,15 +691,16 @@ def main() -> None:
         budget=args.budget, seed=args.seed, device=args.device,
         output_dir=args.output, tree_overrides=tree_ov,
     )
-    if args.eval_2022h2:
+    if run_2022h2:
         if args.model == "lear_cp":
             early, cal = purge_split_for_hpo(splits["selection"], early_stop_fraction=0.55)
         else:
             early, cal = splits["selection"], None
-        evaluate_frozen_on_dev(
-            args.model, result["best_params"], splits["train"], early, splits["calibration"], cfg,
-            calibration=cal, seeds=tuple(args.eval_seeds), device=args.device,
-            output_dir=args.output / "dev_2022h2", tree_overrides=tree_ov,
+        evaluate_topk_on_dev(
+            args.model, result, splits["train"], early, splits["calibration"], cfg,
+            topk=topk, calibration=cal, seeds=tuple(args.eval_seeds),
+            device=args.device, output_dir=args.output / "topk_2022h2",
+            tree_overrides=tree_ov,
         )
 
 

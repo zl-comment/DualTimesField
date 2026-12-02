@@ -116,3 +116,56 @@ def test_hpo_saves_incremental_predictions_and_aligns_lear_eval_window_and_2022h
     assert (tmp_path / "dev_eval/seed2026.npz").is_file()
     assert (tmp_path / "dev_eval/seed2027.npz").is_file()
     assert len(dev_res["per_seed"]) == 2
+
+
+def test_evaluate_topk_on_dev_selects_by_2022h2_mean_qs_and_records_device(tmp_path):
+    import yaml
+    from forecasting.fair_hpo import evaluate_topk_on_dev
+
+    train, selection, evaluation = make_synthetic_splits()
+    cfg = {"training": {"weight_decay": 1e-4}}
+    hpo = run_equal_budget_hpo(
+        "mlp", train, selection, cfg, hpo_eval=evaluation, budget=4, seed=2026,
+        device="cpu", output_dir=tmp_path / "mlp_hpo",
+        neural_overrides={"epochs": 2, "patience": 2, "batch_size": 8},
+    )
+    assert hpo["device"]["device_resolved"] == "cpu"
+
+    # Build a separate dev split mimicking 2022H2 strictly after evaluation
+    rng = np.random.default_rng(99)
+    origins = evaluation.origin_unix + 500 * 3600
+    dev2 = AlignedSplit(
+        evaluation.inputs,
+        evaluation.actual.copy(),
+        origins,
+        origins[:, None] + np.arange(6, dtype=np.int64) * 3600,
+        dict(evaluation.metadata, split="calibration", sample_hash="dev2-hash"),
+        evaluation.target.copy(),
+    )
+    topk_summary = evaluate_topk_on_dev(
+        "mlp", hpo, train, selection, dev2, cfg,
+        topk=3, seeds=(2026, 2027), device="cpu",
+        output_dir=tmp_path / "mlp_hpo/topk_2022h2",
+        neural_overrides={"epochs": 2, "patience": 2, "batch_size": 8},
+    )
+    assert len(topk_summary["candidates"]) == 3
+    best_2022h2 = min(topk_summary["candidates"], key=lambda c: (c["dev_2022h2"]["qs_mean"], c["hpo_eval_metrics"]["qs"], c["trial"]))
+    assert topk_summary["selected_trial"] == best_2022h2["trial"]
+    assert topk_summary["device"]["device_resolved"] == "cpu"
+    assert (tmp_path / "mlp_hpo/topk_2022h2/topk_2022h2_summary.json").is_file()
+    assert (tmp_path / "mlp_hpo/frozen_best.json").is_file()
+
+    # Verify 'full' model works in fair_hpo with fair_baseline_v1.yaml model+loss config
+    fair_cfg = yaml.safe_load(Path("configs/fair_sota/fair_baseline_v1.yaml").read_text())
+    fair_cfg["forecast_protocol"].update(input_hours=16, output_hours=6, calendar_features=["a", "b", "c"])
+    fair_cfg["future_exogenous"]["dimension"] = 2
+    fair_cfg["predispatch_exogenous"]["enabled"] = False
+    fair_cfg["interconnector_exogenous"]["enabled"] = False
+    fair_cfg["quantile_exogenous"]["shortfall_below_train_quantiles"] = None
+    fair_cfg["quantile_exogenous"]["features"] = ["q"]
+    res_full = run_equal_budget_hpo(
+        "full", train, selection, fair_cfg, hpo_eval=evaluation, budget=2, seed=2026,
+        device="cpu", output_dir=tmp_path / "full_hpo",
+        neural_overrides={"epochs": 2, "patience": 2, "batch_size": 8},
+    )
+    assert res_full["trials_executed"] == 2

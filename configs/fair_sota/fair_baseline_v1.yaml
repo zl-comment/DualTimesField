@@ -1,6 +1,5 @@
-# Fair SOTA baseline configuration: raw-price (identity) space for pinball/JSU/trees + nonlinear fusion + equal-budget HPO.
+# Fair SOTA baseline configuration: raw-price (identity) space for pinball/JSU/trees/full + nonlinear fusion + equal-budget HPO.
 # LEAR automatically applies internal training-fitted asinh VST for L2 Lasso stability.
-# Strictly development-stage until HPO configs are frozen on selection/D1-D2.
 data:
   timezone: Australia/Brisbane
   delivery_column: delivery_start_aest
@@ -53,12 +52,32 @@ forecast_protocol:
   - is_weekend
   - year_standardized
 model:
+  num_variables: 2
+  num_frequencies: 16
+  hidden_dim: 64
+  num_layers: 3
+  freq_cutoff: 10
+  num_atoms: 16
+  sigma_base: 0.05
+  scale_warmup_ratio: 0.3
+  fusion_mode: additive_trigonometric_gate
+  residual_path: true
+  future_exogenous_mode: dgf_linear
+  quantile_gate: true
+  dgf_type: detected
+  event_echo: false
+  echo_modulation: true
+  linear_base: true
+  calibrator_hidden: 32
   quantiles:
   - 0.05
   - 0.1
   - 0.5
   - 0.9
   - 0.95
+  scarcity_router: learned
+  router_hidden_dim: 16
+  event_forecast: true
 training:
   batch_size: 256
   epochs: 100
@@ -146,3 +165,14 @@ aligned_protocol:
   allow_price_transform: true
   stage: dev_equal_budget_hpo
   hpo_budget_per_model: 12
+loss:
+  point_weight: 1.0
+  quantile_weight: 1.0
+  decomposition_weight: 1.0
+  smoothness_weight: 0.001
+  sparsity_weight: 0.001
+  target_sparsity: 0.3
+  sparsity_excess_weight: 10.0
+  tail_weight: 0.5
+  negative_tail_weight: 2.0
+  spike_tail_weight: 2.0
