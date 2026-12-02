@@ -49,7 +49,7 @@ FOUNDATION_BASELINES = {
 def baseline_availability() -> dict[str, dict[str, Any]]:
     result = {}
     for name, module in (("xgboost", "xgboost"), ("lightgbm", "lightgbm"),
-                         ("lasso_arx72_cp", "sklearn")):
+                         ("lasso_arx72_cp", "sklearn"), ("lear_cp", "sklearn")):
         installed = find_spec(module) is not None
         result[name] = {"implemented": True, "dependency_installed": installed,
                         "status": "available" if installed else "missing_dependency"}
@@ -216,7 +216,7 @@ def fit_predict(kind: str, train: Any, selection: Any, evaluation: Any, *,
     """
     if kind in FOUNDATION_BASELINES:
         raise NotImplementedError(FOUNDATION_BASELINES[kind]["blocker"])
-    if kind not in {"xgboost", "lightgbm", "lasso_arx72_cp"}:
+    if kind not in {"xgboost", "lightgbm", "lasso_arx72_cp", "lear_cp"}:
         raise ValueError(f"Unknown aligned baseline: {kind}")
     from .aligned_inputs import flatten_inputs
 
@@ -225,14 +225,14 @@ def fit_predict(kind: str, train: Any, selection: Any, evaluation: Any, *,
     task = p.pop("task", "quantile")
     if task not in {"point", "quantile"}:
         raise ValueError("task must be point or quantile")
-    metric = p.pop("selection_metric", "mae" if task == "point" or kind == "lasso_arx72_cp" else "pinball")
+    metric = p.pop("selection_metric", "mae" if task == "point" or kind in {"lasso_arx72_cp", "lear_cp"} else "pinball")
     if metric not in {"mae", "pinball"} or task == "point" and metric != "mae":
         raise ValueError("selection_metric must be mae, or pinball for quantile trees")
-    if kind == "lasso_arx72_cp" and metric != "mae":
+    if kind in {"lasso_arx72_cp", "lear_cp"} and metric != "mae":
         raise ValueError("Lasso alpha selection uses point MAE before independent CP calibration")
-    if kind == "lasso_arx72_cp" and calibration is None:
+    if kind in {"lasso_arx72_cp", "lear_cp"} and calibration is None:
         raise ValueError("Lasso+CP requires an independent chronological calibration split")
-    if kind != "lasso_arx72_cp" and calibration is not None:
+    if kind not in {"lasso_arx72_cp", "lear_cp"} and calibration is not None:
         raise ValueError("Calibration is only consumed by lasso_arx72_cp")
     _validate_splits(train, selection, evaluation, calibration)
     artifacts = _RunArtifacts(progress_path, model_directory)
@@ -248,13 +248,17 @@ def fit_predict(kind: str, train: Any, selection: Any, evaluation: Any, *,
                 "quantile_levels": q.tolist() if task == "quantile" else None,
                 "point_definition": "q50_after_common_sort" if task == "quantile" else "l1_point",
                 "quantile_crossing_correction": "scoring_layer_sort" if task == "quantile" else None,
-                "package_version": version("scikit-learn" if kind == "lasso_arx72_cp" else kind),
+                "package_version": version("scikit-learn" if kind in {"lasso_arx72_cp", "lear_cp"} else kind),
                 "requested_params": dict(params or {})}
     if kind == "lasso_arx72_cp":
         from .lasso.model import fit_lasso
         return fit_lasso(train, selection, evaluation, calibration,
             x_train=x_train, x_select=x_select, x_eval=x_eval, q=q, task=task,
             metric=metric, p=p, mean=mean, std=std, metadata=metadata, artifacts=artifacts)
+    if kind == "lear_cp":
+        from .lear.model import fit_lear
+        return fit_lear(train, selection, calibration, evaluation,
+            q=q, task=task, metric=metric, p=p, metadata=metadata, artifacts=artifacts)
 
     scope = p.pop("selection_scope", "per_horizon")
     if scope not in {"per_horizon", "shared"}:

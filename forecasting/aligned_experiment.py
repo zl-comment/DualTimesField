@@ -73,7 +73,7 @@ def validate_config(config, *, extension=False):
         # Expansion-baseline registry members are fixed source in
         # forecasting/common/baseline_registry.py; matrix/extension semantics are unchanged.
         from .common.baseline_registry import expansion_model_ids
-        allowed_single = BASE_MODELS + EXTENSION_MODELS + expansion_model_ids()
+        allowed_single = BASE_MODELS + EXTENSION_MODELS + ('lear_cp',) + expansion_model_ids()
         if extension or len(exp['models']) != 1 or exp['models'][0] not in allowed_single:
             raise ValueError('Single-model execution requires exactly one supported model and no extension parent')
     elif set(exp['models']) != set(required) or len(exp['models']) != len(required):
@@ -316,7 +316,7 @@ def worker(root, job_id, device):
                 params['device'] = device
             result = fit_predict(
                 kind, train, selection, evaluation,
-                calibration=calibration if kind == 'lasso_arx72_cp' else None,
+                calibration=calibration if kind in ('lasso_arx72_cp', 'lear_cp') else None,
                 seed=job['seed'], params=params, progress_path=directory / 'progress.json',
                 model_directory=directory / 'models')
             quantiles, point, meta = result.quantiles, result.point, result.metadata

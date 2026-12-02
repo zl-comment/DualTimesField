@@ -145,7 +145,7 @@ def _seed_evidence(artifacts: list[PredictionArtifact], model: str) -> dict:
         groups[digest].append(artifact.metadata["seed"])
     return {"seed_count": len(artifacts), "distinct_scored_prediction_count": len(groups),
             "duplicate_seed_groups": [sorted(seeds) for seeds in groups.values() if len(seeds) > 1],
-            "known_deterministic_model": model == "lasso_arx72_cp",
+            "known_deterministic_model": model in ("lasso_arx72_cp", "lear_cp"),
             "interpretation": ("identical_predictions_are_not_independent_replicates" if len(groups) < len(artifacts)
                                else "distinct_predictions_do_not_establish_statistical_independence")}
 

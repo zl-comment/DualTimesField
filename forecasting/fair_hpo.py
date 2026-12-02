@@ -119,6 +119,12 @@ SEARCH_SPACES: dict[str, dict[str, list[Any]]] = {
         "dropout_rate": [0.05, 0.1, 0.2],
         "use_batch_norm": [False, True],
     },
+    "lear_cp": {
+        "calibration_mode": ["asinh_cp", "asinh_signed_cp"],
+        "include_daily_stats": [True, False],
+        "tol": [1e-4, 1e-3],
+        "max_iter": [5000, 10000],
+    },
 }
 
 DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
@@ -155,6 +161,10 @@ DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
     "ddnn_jsu": {
         "learning_rate": 3e-4, "weight_decay": 1e-4, "hidden_dims": [128, 64],
         "dropout_rate": 0.1, "use_batch_norm": True,
+    },
+    "lear_cp": {
+        "calibration_mode": "asinh_cp", "include_daily_stats": True,
+        "tol": 1e-4, "max_iter": 5000,
     },
 }
 
@@ -233,6 +243,7 @@ def _run_single_trial(
     *,
     seed: int,
     device: str,
+    calibration: AlignedSplit | None = None,
     tree_overrides: dict[str, Any] | None = None,
     neural_overrides: dict[str, Any] | None = None,
 ) -> dict[str, float]:
@@ -248,6 +259,14 @@ def _run_single_trial(
         if model_kind == "xgboost":
             tree_params["device"] = device
         pred = fit_predict(model_kind, train, selection, hpo_eval, seed=seed, params=tree_params)
+        return _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed)
+    if model_kind == "lear_cp":
+        if calibration is None:
+            raise ValueError("lear_cp HPO requires a chronological calibration split (between selection and hpo_eval)")
+        lear_params = dict(params)
+        if tree_overrides:
+            lear_params.update(tree_overrides)
+        pred = fit_predict("lear_cp", train, selection, hpo_eval, calibration=calibration, seed=seed, params=lear_params)
         return _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed)
 
     cfg = copy.deepcopy(base_config)
@@ -275,6 +294,7 @@ def run_equal_budget_hpo(
     base_config: dict[str, Any],
     *,
     hpo_eval: AlignedSplit | None = None,
+    calibration: AlignedSplit | None = None,
     budget: int = DEFAULT_HPO_BUDGET,
     seed: int = 2026,
     device: str = "cpu",
@@ -283,10 +303,15 @@ def run_equal_budget_hpo(
     neural_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run ``budget`` HPO trials on train/selection (or explicit hpo_eval) and return best config."""
-    if hpo_eval is None:
+    if model_kind == "lear_cp" and calibration is None:
+        early_stop_split, cal_and_eval = purge_split_for_hpo(selection, early_stop_fraction=0.45)
+        cal_split, hpo_eval_split = purge_split_for_hpo(cal_and_eval, early_stop_fraction=0.5)
+    elif hpo_eval is None:
         early_stop_split, hpo_eval_split = purge_split_for_hpo(selection)
+        cal_split = calibration
     else:
         early_stop_split, hpo_eval_split = selection, hpo_eval
+        cal_split = calibration
     trials = sample_trials(model_kind, budget=budget, seed=seed)
     records = []
     best_record = None
@@ -294,7 +319,7 @@ def run_equal_budget_hpo(
         started = time.monotonic()
         metrics = _run_single_trial(
             model_kind, trial_params, train, early_stop_split, hpo_eval_split, base_config,
-            seed=seed, device=device, tree_overrides=tree_overrides,
+            seed=seed, device=device, calibration=cal_split, tree_overrides=tree_overrides,
             neural_overrides=neural_overrides,
         )
         record = {

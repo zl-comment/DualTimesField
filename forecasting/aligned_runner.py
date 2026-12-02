@@ -31,7 +31,7 @@ from .mlp.model import PlainMLP
 
 NEURAL_MODELS = ('full', 'no_fields', 'mlp', 'linear', 'dlinear', 'patchtst', 'gatets_adapter',
                  'timexer', 'pricefm')
-TREE_MODELS = ('xgboost', 'lightgbm', 'lasso_arx72_cp')
+TREE_MODELS = ('xgboost', 'lightgbm', 'lasso_arx72_cp', 'lear_cp')
 
 
 def _native_batch(batch):
@@ -417,10 +417,10 @@ def run_smoke(config_path, output, *, regions=('NSW1',), seed=2026,
                     kind, train, selection, evaluation, config, seed=seed, **budget)
             else:
                 result = fit_predict(kind, train, selection, evaluation,
-                                     calibration=calibration if kind == 'lasso_arx72_cp' else None,
+                                     calibration=calibration if kind in ('lasso_arx72_cp', 'lear_cp') else None,
                                      seed=seed, quantile_levels=tuple(QUANTILE_LEVELS),
                                      params=({'alphas': [0.01, 0.1], 'max_iter': 2000,
-                                              'selection_metric': 'mae'} if kind == 'lasso_arx72_cp' else
+                                              'selection_metric': 'mae'} if kind in ('lasso_arx72_cp', 'lear_cp') else
                                              {'n_estimators': 8, 'early_stopping_rounds': 3,
                                               'n_jobs': 2, 'selection_metric': 'pinball'}))
                 quantiles, point, model_metadata = result.quantiles, result.point, result.metadata
