@@ -69,9 +69,17 @@ class JohnsonSUHead(nn.Module):
     """
 
     def __init__(self, input_dim: int, horizon: int, *, hidden_dims: list[int],
-                 use_batch_norm: bool, dropout_rate: float):
+                 use_batch_norm: bool, dropout_rate: float,
+                 max_sigma: float | None = None, max_lam: float | None = None,
+                 init_sigma_bias: float = 1.0, init_lam_bias: float = 1.0):
         super().__init__()
+        if max_sigma is not None and max_sigma <= MIN_SCALE:
+            raise ValueError(f"max_sigma must exceed MIN_SCALE={MIN_SCALE}")
+        if max_lam is not None and max_lam <= MIN_SCALE:
+            raise ValueError(f"max_lam must exceed MIN_SCALE={MIN_SCALE}")
         self.horizon = horizon
+        self.max_sigma = float(max_sigma) if max_sigma is not None else None
+        self.max_lam = float(max_lam) if max_lam is not None else None
         layers: list[nn.Module] = []
         previous = input_dim
         for width in hidden_dims:
@@ -96,16 +104,23 @@ class JohnsonSUHead(nn.Module):
             output.weight.mul_(0.1)
         nn.init.constant_(output.bias, 0.0)
         with torch.no_grad():
-            output.bias.view(horizon, 4)[:, 1] = 1.0
-            output.bias.view(horizon, 4)[:, 3] = 1.0
+            output.bias.view(horizon, 4)[:, 1] = float(init_sigma_bias)
+            output.bias.view(horizon, 4)[:, 3] = float(init_lam_bias)
         self.hidden = nn.Sequential(*layers) if layers else nn.Identity()
         self.output = output
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, ...]:
         raw = self.output(self.hidden(x)).view(-1, self.horizon, 4)
         mu, sigma_t, xi, lam_t = raw.unbind(dim=-1)
-        sigma = torch.nn.functional.softplus(sigma_t) + MIN_SCALE
-        lam = torch.nn.functional.softplus(lam_t) + MIN_SCALE
+        if self.max_sigma is not None:
+            # Smoothly bound sigma_w without clipping the analytic inverse CDF.
+            sigma = MIN_SCALE + (self.max_sigma - MIN_SCALE) * torch.sigmoid(sigma_t)
+        else:
+            sigma = torch.nn.functional.softplus(sigma_t) + MIN_SCALE
+        if self.max_lam is not None:
+            lam = MIN_SCALE + (self.max_lam - MIN_SCALE) * torch.sigmoid(lam_t)
+        else:
+            lam = torch.nn.functional.softplus(lam_t) + MIN_SCALE
         return mu, sigma, xi, lam
 
 
@@ -160,9 +175,18 @@ class DDNNJSU(nn.Module):
 
     def __init__(self, input_dim: int, horizon: int, params: dict[str, Any]):
         super().__init__()
-        self.head = JohnsonSUHead(input_dim, horizon, hidden_dims=list(params["hidden_dims"]),
-                                  use_batch_norm=bool(params["use_batch_norm"]),
-                                  dropout_rate=float(params["dropout_rate"]))
+        max_sigma = params.get("max_sigma")
+        max_lam = params.get("max_lam")
+        self.head = JohnsonSUHead(
+            input_dim, horizon,
+            hidden_dims=list(params["hidden_dims"]),
+            use_batch_norm=bool(params["use_batch_norm"]),
+            dropout_rate=float(params["dropout_rate"]),
+            max_sigma=float(max_sigma) if max_sigma is not None else None,
+            max_lam=float(max_lam) if max_lam is not None else None,
+            init_sigma_bias=float(params.get("init_sigma_bias", 1.0)),
+            init_lam_bias=float(params.get("init_lam_bias", 1.0)),
+        )
         self.horizon = horizon
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, ...]:
@@ -247,4 +271,131 @@ def run_expansion(context: Any) -> BaselinePrediction:
     }
     artifacts.finish(metadata, dict(train=train.metadata, selection=selection.metadata,
                                     test=test.metadata))
+    return BaselinePrediction(point, quantiles, metadata)
+
+
+def fit_ddnn_jsu(
+    train: Any,
+    selection: Any,
+    evaluation: Any,
+    *,
+    seed: int = 2026,
+    epochs: int = 100,
+    batch_size: int = 256,
+    learning_rate: float = 3e-4,
+    weight_decay: float = 1e-4,
+    patience: int = 15,
+    device: str = "cpu",
+    params: dict[str, Any] | None = None,
+    lr_scheduler: str | None = None,
+    fit_internal_asinh: bool = False,
+    checkpoint_path: Path | None = None,
+    progress_path: Path | None = None,
+) -> BaselinePrediction:
+    """Train DDNN-JSU on train, select on selection (qs5 or nll), and predict evaluation."""
+    from ..datasets import _fit_price_transform
+
+    split_transform_hint = str(train.metadata.get("price_transform", "identity"))
+    using_asinh = (split_transform_hint == "asinh") or fit_internal_asinh
+    cfg = {
+        "hidden_dims": [128, 64],
+        "use_batch_norm": True,
+        "dropout_rate": 0.1,
+        "max_sigma": 0.8 if using_asinh else 2.0,
+        "max_lam": 2.5 if using_asinh else 5.0,
+        "init_sigma_bias": -1.0 if using_asinh else -0.5,
+        "init_lam_bias": -0.5 if using_asinh else 0.0,
+        "selection_metric": "qs5",
+    }
+    if params:
+        cfg.update(params)
+    selection_metric = str(cfg["selection_metric"])
+    if selection_metric not in {"qs5", "nll"}:
+        raise ValueError("ddnn_jsu selection_metric must be qs5 or nll")
+
+    dev = torch.device(device)
+    torch.manual_seed(seed)
+    horizon = train.target.shape[1]
+    split_transform = str(train.metadata.get("price_transform", "identity"))
+    train_tensors = block_tensors(train, dev, include_target=True)
+    selection_tensors = block_tensors(selection, dev, include_target=True)
+    eval_tensors = block_tensors(evaluation, dev, include_target=False)
+
+    if split_transform != "asinh" and fit_internal_asinh:
+        vst_mode = "internal_train_asinh"
+        pt = _fit_price_transform("asinh", np.asarray(train.actual, dtype=np.float64).ravel())
+        tr_a = pt.forward(np.asarray(train.actual, dtype=np.float64))
+        t_mean, t_std = float(tr_a.mean()), float(tr_a.std())
+        if not np.isfinite(t_std) or t_std <= 0.0:
+            t_std = 1.0
+        train_tensors["target"] = torch.from_numpy(((tr_a - t_mean) / t_std).astype(np.float32)).to(dev)
+        sel_a = pt.forward(np.asarray(selection.actual, dtype=np.float64))
+        selection_tensors["target"] = torch.from_numpy(((sel_a - t_mean) / t_std).astype(np.float32)).to(dev)
+
+        def to_raw(arr: np.ndarray) -> np.ndarray:
+            return pt.inverse(np.asarray(arr, dtype=np.float64) * t_std + t_mean)
+    else:
+        vst_mode = "shared_split_asinh" if split_transform == "asinh" else "identity"
+
+        def to_raw(arr: np.ndarray) -> np.ndarray:
+            return invert_target_values(arr, train.metadata, dtype=np.float64)
+
+    input_dim = _flatten(train_tensors).shape[1]
+    model = DDNNJSU(input_dim, horizon, cfg).to(dev)
+    levels = torch.tensor(QUANTILE_LEVELS, dtype=torch.float64, device=dev)
+
+    def compute_loss(batch: dict[str, torch.Tensor]) -> torch.Tensor:
+        mu, sigma, xi, lam = model(_flatten(batch))
+        return jsu_negative_log_likelihood(batch["target"], mu, sigma, xi, lam)
+
+    def predict_std_quantiles(tensors: dict[str, torch.Tensor]) -> torch.Tensor:
+        mu, sigma, xi, lam = model(_flatten(tensors))
+        return jsu_quantiles(mu, sigma, xi, lam, levels)
+
+    def predict_raw(tensors: dict[str, torch.Tensor]) -> np.ndarray:
+        return to_raw(predict_std_quantiles(tensors).cpu().numpy())
+
+    history = train_native(
+        model=model,
+        compute_loss=compute_loss,
+        predict_raw=predict_raw,
+        train_tensors=train_tensors,
+        selection_tensors=selection_tensors,
+        selection_actual=selection.actual,
+        quantile_levels=tuple(QUANTILE_LEVELS),
+        selection_metric=selection_metric,
+        epochs=int(epochs),
+        batch_size=int(batch_size),
+        learning_rate=float(learning_rate),
+        weight_decay=float(weight_decay),
+        patience=int(patience),
+        seed=seed,
+        device=dev,
+        checkpoint_path=checkpoint_path,
+        progress_path=progress_path,
+        model_id="ddnn_jsu",
+        metadata={"distribution": "johnson_su", "params": cfg, "vst_mode": vst_mode,
+                  "price_transform": split_transform},
+        lr_scheduler=lr_scheduler,
+        selection_loss_fn=compute_loss if selection_metric == "nll" else None,
+    )
+    model.eval()
+    with torch.no_grad():
+        quantiles = predict_raw(eval_tensors)
+    point = np.sort(quantiles, axis=-1)[..., 2].copy()
+    metadata = {
+        "model": "ddnn_jsu",
+        "task": "quantile",
+        "seed": seed,
+        "distribution": "johnson_su",
+        "max_sigma": cfg["max_sigma"],
+        "vst_mode": vst_mode,
+        "price_transform": split_transform,
+        "selection_metric": selection_metric,
+        "prediction_space": "raw_rrp",
+        "point_definition": "analytic_jsu_median",
+        "quantile_levels": list(QUANTILE_LEVELS),
+        "training_history": history,
+        "requested_params": cfg,
+    }
     return BaselinePrediction(point, quantiles, metadata)

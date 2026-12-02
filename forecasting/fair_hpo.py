@@ -118,6 +118,10 @@ SEARCH_SPACES: dict[str, dict[str, list[Any]]] = {
         "hidden_dims": [[128, 64], [256, 128]],
         "dropout_rate": [0.05, 0.1, 0.2],
         "use_batch_norm": [False, True],
+        "max_sigma": [0.5, 0.8, 1.2],
+        "max_lam": [1.5, 2.5, 4.0],
+        "selection_metric": ["qs5", "nll"],
+        "lr_scheduler": ["none", "cosine"],
     },
     "lear_cp": {
         "calibration_mode": ["asinh_cp", "asinh_signed_cp"],
@@ -160,7 +164,8 @@ DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
     },
     "ddnn_jsu": {
         "learning_rate": 3e-4, "weight_decay": 1e-4, "hidden_dims": [128, 64],
-        "dropout_rate": 0.1, "use_batch_norm": True,
+        "dropout_rate": 0.1, "use_batch_norm": True, "max_sigma": 0.8, "max_lam": 2.5,
+        "selection_metric": "qs5", "lr_scheduler": "cosine",
     },
     "lear_cp": {
         "calibration_mode": "asinh_cp", "include_daily_stats": True,
@@ -277,6 +282,16 @@ def _run_single_trial(
     lr = float(params.pop("learning_rate"))
     wd = float(params.pop("weight_decay", training.get("weight_decay", 1e-4)))
     lr_sched = params.pop("lr_scheduler", None)
+    if model_kind == "ddnn_jsu":
+        from .ddnn_jsu.model import fit_ddnn_jsu
+        pred = fit_ddnn_jsu(
+            train, selection, hpo_eval,
+            seed=seed, epochs=epochs, batch_size=batch_size,
+            learning_rate=lr, weight_decay=wd, patience=patience,
+            device=device, params=params, lr_scheduler=lr_sched,
+            fit_internal_asinh=bool((neural_overrides or {}).get("fit_internal_asinh", True)),
+        )
+        return _score_selection_raw(hpo_eval, pred.quantiles, model_kind=model_kind, seed=seed)
     cfg.setdefault("model_baselines", {})[model_kind] = params
     quantiles, _, _ = fit_neural(
         model_kind, train, selection, hpo_eval, cfg,
