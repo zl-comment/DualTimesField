@@ -169,3 +169,23 @@ def test_evaluate_topk_on_dev_selects_by_2022h2_mean_qs_and_records_device(tmp_p
         neural_overrides={"epochs": 2, "patience": 2, "batch_size": 8},
     )
     assert res_full["trials_executed"] == 2
+
+
+def test_linear_search_space_and_hpo(tmp_path):
+    from forecasting.fair_hpo import DEFAULT_ANCHORS, SEARCH_SPACES, sample_trials
+
+    assert "linear" in SEARCH_SPACES
+    assert "linear" in DEFAULT_ANCHORS
+    trials = sample_trials("linear", budget=4, seed=2026)
+    assert len(trials) == 4
+    assert all(t["adapter_type"] == "nonlinear" for t in trials)
+
+    train, selection, evaluation = make_synthetic_splits()
+    cfg = {"training": {"weight_decay": 1e-4}}
+    res = run_equal_budget_hpo(
+        "linear", train, selection, cfg, hpo_eval=evaluation, budget=2, seed=2026,
+        device="cpu", output_dir=tmp_path / "linear_hpo",
+        neural_overrides={"epochs": 2, "patience": 2, "batch_size": 8},
+    )
+    assert res["trials_executed"] == 2
+    assert (tmp_path / "linear_hpo/best_params.json").is_file()

@@ -133,6 +133,13 @@ SEARCH_SPACES: dict[str, dict[str, list[Any]]] = {
         "adapter_dropout": [0.05, 0.15],
         "lr_scheduler": ["none", "cosine"],
     },
+    "linear": {
+        "learning_rate": [3e-4, 1e-3, 3e-3],
+        "weight_decay": [1e-5, 1e-4, 1e-3],
+        "adapter_hidden": [64, 128, 256],
+        "adapter_dropout": [0.0, 0.1, 0.2],
+        "lr_scheduler": ["none", "cosine"],
+    },
     "gatets_adapter": {
         "learning_rate": [3e-4, 1e-3, 3e-3],
         "weight_decay": [1e-5, 1e-4, 1e-3],
@@ -203,6 +210,11 @@ DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
         "adapter_hidden": 64, "adapter_dropout": 0.1, "lr_scheduler": "cosine",
         "adapter_type": "nonlinear",
     },
+    "linear": {
+        "learning_rate": 1e-3, "weight_decay": 1e-4,
+        "adapter_hidden": 64, "adapter_dropout": 0.1, "lr_scheduler": "cosine",
+        "adapter_type": "nonlinear",
+    },
     "gatets_adapter": {
         "learning_rate": 1e-3, "weight_decay": 1e-4, "dropout": 0.1,
         "adapter_hidden": 64, "lr_scheduler": "cosine", "adapter_type": "nonlinear",
@@ -249,7 +261,7 @@ def sample_trials(model_kind: str, *, budget: int = DEFAULT_HPO_BUDGET, seed: in
     seen = {json.dumps(anchor, sort_keys=True)}
     for idx in order:
         cand = copy.deepcopy(all_combos[int(idx)])
-        if model_kind in ("patchtst", "dlinear", "gatets_adapter"):
+        if model_kind in ("patchtst", "dlinear", "linear", "gatets_adapter"):
             cand["adapter_type"] = "nonlinear"
         if model_kind == "mlp":
             cand["use_layer_norm"] = cand["layers"] > 1
