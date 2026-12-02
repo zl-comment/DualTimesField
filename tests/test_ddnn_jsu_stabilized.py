@@ -59,12 +59,14 @@ def test_bounded_sigma_prevents_extreme_sigma_explosion():
     model = DDNNJSU(
         input_dim=32,
         horizon=4,
-        params={"hidden_dims": [16], "use_batch_norm": False, "dropout_rate": 0.0, "max_sigma": 3.5},
+        params={"hidden_dims": [16], "use_batch_norm": False, "dropout_rate": 0.0, "max_sigma": 0.6, "max_lam": 1.2, "max_mu": 1.0, "xi_bounds": [-3.0, 7.0]},
     )
     x = torch.randn(16, 32) * 50.0
-    _, sigma, _, lam = model(x)
-    assert torch.all(sigma >= 0.1) and torch.all(sigma <= 3.5)
-    assert torch.all(lam > 0.1)
+    mu, sigma, xi, lam = model(x)
+    assert torch.all(mu >= -1.0) and torch.all(mu <= 1.0)
+    assert torch.all(xi >= -3.0) and torch.all(xi <= 7.0)
+    assert torch.all(sigma >= 0.1) and torch.all(sigma <= 0.6)
+    assert torch.all(lam >= 0.1) and torch.all(lam <= 1.2)
 
 
 def test_stabilized_ddnn_jsu_with_asinh_and_nll_selection_and_hpo(tmp_path):
@@ -73,7 +75,7 @@ def test_stabilized_ddnn_jsu_with_asinh_and_nll_selection_and_hpo(tmp_path):
         train, sel, ev,
         seed=2026, epochs=4, batch_size=16, learning_rate=1e-3, patience=4,
         params={"hidden_dims": [32, 16], "use_batch_norm": True, "dropout_rate": 0.1,
-                "max_sigma": 0.8, "max_lam": 2.5, "selection_metric": "qs5"},
+                "max_sigma": 0.45, "max_lam": 1.0, "max_mu": 0.8, "selection_metric": "qs5"},
         lr_scheduler="cosine", fit_internal_asinh=True,
     )
     assert res_qs.metadata["vst_mode"] == "internal_train_asinh"
@@ -84,7 +86,7 @@ def test_stabilized_ddnn_jsu_with_asinh_and_nll_selection_and_hpo(tmp_path):
         train, sel, ev,
         seed=2026, epochs=4, batch_size=16, learning_rate=1e-3, patience=4,
         params={"hidden_dims": [32, 16], "use_batch_norm": True, "dropout_rate": 0.1,
-                "max_sigma": 0.8, "max_lam": 2.5, "selection_metric": "nll"},
+                "max_sigma": 0.45, "max_lam": 1.0, "max_mu": 0.8, "selection_metric": "nll"},
         fit_internal_asinh=True,
     )
     assert res_nll.metadata["selection_metric"] == "nll"

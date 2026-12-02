@@ -118,8 +118,9 @@ SEARCH_SPACES: dict[str, dict[str, list[Any]]] = {
         "hidden_dims": [[128, 64], [256, 128]],
         "dropout_rate": [0.05, 0.1, 0.2],
         "use_batch_norm": [False, True],
-        "max_sigma": [0.5, 0.8, 1.2],
-        "max_lam": [1.5, 2.5, 4.0],
+        "max_sigma": [0.35, 0.45, 0.6],
+        "max_lam": [0.8, 1.0, 1.3],
+        "max_mu": [0.6, 0.8, 1.0],
         "selection_metric": ["qs5", "nll"],
         "lr_scheduler": ["none", "cosine"],
     },
@@ -164,7 +165,7 @@ DEFAULT_ANCHORS: dict[str, dict[str, Any]] = {
     },
     "ddnn_jsu": {
         "learning_rate": 3e-4, "weight_decay": 1e-4, "hidden_dims": [128, 64],
-        "dropout_rate": 0.1, "use_batch_norm": True, "max_sigma": 0.8, "max_lam": 2.5,
+        "dropout_rate": 0.1, "use_batch_norm": True, "max_sigma": 0.45, "max_lam": 1.0, "max_mu": 0.8,
         "selection_metric": "qs5", "lr_scheduler": "cosine",
     },
     "lear_cp": {

@@ -71,15 +71,23 @@ class JohnsonSUHead(nn.Module):
     def __init__(self, input_dim: int, horizon: int, *, hidden_dims: list[int],
                  use_batch_norm: bool, dropout_rate: float,
                  max_sigma: float | None = None, max_lam: float | None = None,
+                 max_mu: float | None = None, xi_bounds: tuple[float, float] | None = None,
                  init_sigma_bias: float = 1.0, init_lam_bias: float = 1.0):
         super().__init__()
         if max_sigma is not None and max_sigma <= MIN_SCALE:
             raise ValueError(f"max_sigma must exceed MIN_SCALE={MIN_SCALE}")
         if max_lam is not None and max_lam <= MIN_SCALE:
             raise ValueError(f"max_lam must exceed MIN_SCALE={MIN_SCALE}")
+        if max_mu is not None and max_mu <= 0.0:
+            raise ValueError("max_mu must be positive")
+        if xi_bounds is not None and (len(xi_bounds) != 2 or xi_bounds[0] >= xi_bounds[1]):
+            raise ValueError("xi_bounds must be a strictly increasing (low, high) pair")
         self.horizon = horizon
         self.max_sigma = float(max_sigma) if max_sigma is not None else None
         self.max_lam = float(max_lam) if max_lam is not None else None
+        self.max_mu = float(max_mu) if max_mu is not None else None
+        self.xi_low = float(xi_bounds[0]) if xi_bounds is not None else None
+        self.xi_high = float(xi_bounds[1]) if xi_bounds is not None else None
         layers: list[nn.Module] = []
         previous = input_dim
         for width in hidden_dims:
@@ -106,12 +114,19 @@ class JohnsonSUHead(nn.Module):
         with torch.no_grad():
             output.bias.view(horizon, 4)[:, 1] = float(init_sigma_bias)
             output.bias.view(horizon, 4)[:, 3] = float(init_lam_bias)
+            if self.xi_low is not None and self.xi_high is not None and self.xi_low < 0.0 < self.xi_high:
+                p0 = -self.xi_low / (self.xi_high - self.xi_low)
+                output.bias.view(horizon, 4)[:, 2] = float(torch.logit(torch.tensor(p0)).item())
         self.hidden = nn.Sequential(*layers) if layers else nn.Identity()
         self.output = output
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, ...]:
         raw = self.output(self.hidden(x)).view(-1, self.horizon, 4)
         mu, sigma_t, xi, lam_t = raw.unbind(dim=-1)
+        if self.max_mu is not None:
+            mu = self.max_mu * torch.tanh(mu / self.max_mu)
+        if self.xi_low is not None and self.xi_high is not None:
+            xi = self.xi_low + (self.xi_high - self.xi_low) * torch.sigmoid(xi)
         if self.max_sigma is not None:
             # Smoothly bound sigma_w without clipping the analytic inverse CDF.
             sigma = MIN_SCALE + (self.max_sigma - MIN_SCALE) * torch.sigmoid(sigma_t)
@@ -177,6 +192,8 @@ class DDNNJSU(nn.Module):
         super().__init__()
         max_sigma = params.get("max_sigma")
         max_lam = params.get("max_lam")
+        max_mu = params.get("max_mu")
+        xi_bounds = params.get("xi_bounds")
         self.head = JohnsonSUHead(
             input_dim, horizon,
             hidden_dims=list(params["hidden_dims"]),
@@ -184,6 +201,8 @@ class DDNNJSU(nn.Module):
             dropout_rate=float(params["dropout_rate"]),
             max_sigma=float(max_sigma) if max_sigma is not None else None,
             max_lam=float(max_lam) if max_lam is not None else None,
+            max_mu=float(max_mu) if max_mu is not None else None,
+            xi_bounds=(float(xi_bounds[0]), float(xi_bounds[1])) if xi_bounds is not None else None,
             init_sigma_bias=float(params.get("init_sigma_bias", 1.0)),
             init_lam_bias=float(params.get("init_lam_bias", 1.0)),
         )
@@ -301,8 +320,9 @@ def fit_ddnn_jsu(
         "hidden_dims": [128, 64],
         "use_batch_norm": True,
         "dropout_rate": 0.1,
-        "max_sigma": 0.8 if using_asinh else 2.0,
-        "max_lam": 2.5 if using_asinh else 5.0,
+        "max_sigma": 0.45 if using_asinh else 2.0,
+        "max_lam": 1.0 if using_asinh else 5.0,
+        "max_mu": 0.8 if using_asinh else 2.0,
         "init_sigma_bias": -1.0 if using_asinh else -0.5,
         "init_lam_bias": -0.5 if using_asinh else 0.0,
         "selection_metric": "qs5",
@@ -340,6 +360,13 @@ def fit_ddnn_jsu(
         def to_raw(arr: np.ndarray) -> np.ndarray:
             return invert_target_values(arr, train.metadata, dtype=np.float64)
 
+    if cfg.get("xi_bounds") is None:
+        t_vals = train_tensors["target"]
+        t_min = float(t_vals.min().item())
+        t_max = float(t_vals.max().item())
+        if t_max > t_min:
+            scale_margin = 0.85 if using_asinh else 1.0
+            cfg["xi_bounds"] = [t_min * scale_margin, t_max * scale_margin]
     input_dim = _flatten(train_tensors).shape[1]
     model = DDNNJSU(input_dim, horizon, cfg).to(dev)
     levels = torch.tensor(QUANTILE_LEVELS, dtype=torch.float64, device=dev)
