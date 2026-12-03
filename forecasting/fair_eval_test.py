@@ -5,11 +5,22 @@ selection, prevents duplicate execution via a per-output execution marker file,
 matches the development early-stopping split contract, saves full predictions,
 records git commit and dataset hashes, and appends to the project test-usage
 ledger. Never performs hyperparameter or model selection on the test split.
+
+The ledger is written twice per run: a ``started`` entry before any test label
+is scored and a ``completed`` entry afterwards, so an interrupted run leaves an
+audit trail. Ledger writes take an exclusive file lock because many evaluations
+run in parallel. The command-line entry point records a ``failed`` entry when an
+evaluation raises, and the execution marker (which blocks any re-run) is set to
+``failed``.
+
+Log output carries timing and training diagnostics only; test scores go to
+``test_metrics.json`` and the ledger, so nothing has to be read off a log.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fcntl
 import json
 import subprocess
 import time
@@ -78,24 +89,86 @@ def _resolve_early_stop_split(selection: AlignedSplit, early_stop_mode: str) -> 
     raise ValueError(f"Unsupported early_stop_mode: {early_stop_mode}")
 
 
+def load_test_eval_config(config_path: str | Path) -> dict[str, Any]:
+    """Load the frozen dev config and extend its data cutoff through the test split.
+
+    The dev config deliberately stops loading at ``2023-01-01`` so that no test row is
+    ever read during development. ``_prepare_config`` takes the earliest of the requested
+    split end and that cutoff, so the one-shot evaluator must lift it to the test boundary.
+    """
+    from .datasets import load_forecast_config
+
+    config = load_forecast_config(config_path)
+    test_end = config["data"]["split_boundaries"]["test"]["end_exclusive"]
+    config["data"]["load_end_exclusive"] = str(test_end)
+    return config
+
+
 def append_test_ledger(ledger_path: Path, entry: dict[str, Any]) -> list[dict[str, Any]]:
-    """Atomically append one executed test evaluation entry to the test-usage ledger."""
+    """Atomically append one entry to the test-usage ledger under an exclusive file lock."""
     path = Path(ledger_path)
-    if path.is_file():
-        existing = json.loads(path.read_text())
-        if isinstance(existing, dict) and isinstance(existing.get("entries"), list):
-            entries = list(existing["entries"])
-        elif isinstance(existing, list):
-            entries = list(existing)
-        else:
-            raise ValueError(f"Unexpected test ledger format at {path}")
-    else:
-        entries = []
-    record = dict(entry)
-    record["entry_id"] = len(entries) + 1
-    entries.append(record)
-    _atomic_write_json(path, {"protocol_id": "fair-baselines-v1", "entries": entries})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(path.name + ".lock")
+    with open(lock_path, "a") as lock_handle:
+        fcntl.flock(lock_handle, fcntl.LOCK_EX)
+        try:
+            if path.is_file():
+                existing = json.loads(path.read_text())
+                if isinstance(existing, dict) and isinstance(existing.get("entries"), list):
+                    entries = list(existing["entries"])
+                elif isinstance(existing, list):
+                    entries = list(existing)
+                else:
+                    raise ValueError(f"Unexpected test ledger format at {path}")
+            else:
+                entries = []
+            record = dict(entry)
+            record["entry_id"] = len(entries) + 1
+            entries.append(record)
+            _atomic_write_json(path, {"protocol_id": "fair-baselines-v1", "entries": entries})
+        finally:
+            fcntl.flock(lock_handle, fcntl.LOCK_UN)
     return entries
+
+
+def _utc_now() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def record_failure(output_dir: Path, ledger_path: Path, error: BaseException) -> bool:
+    """Mark an ``in_progress`` evaluation as ``failed`` and log it; completed runs are left alone.
+
+    The marker keeps blocking automatic re-execution: re-running a failed cell is a deliberate
+    act that leaves its own ``started`` entry, so every attempt stays in the ledger.
+    """
+    marker_path = Path(output_dir) / MARKER_FILENAME
+    if not marker_path.is_file():
+        return False
+    marker = json.loads(marker_path.read_text())
+    if marker.get("status") != "in_progress":
+        return False
+    message = f"{type(error).__name__}: {error}"[:500]
+    append_test_ledger(
+        ledger_path,
+        {
+            "timestamp_utc": _utc_now(),
+            "status": "failed",
+            "model": marker.get("model"),
+            "region": marker.get("region"),
+            "seeds": marker.get("seeds"),
+            "output_dir": str(output_dir),
+            "error": message,
+            **{key: marker[key] for key in ("git_commit", "git_short_commit", "git_dirty") if key in marker},
+        },
+    )
+    _atomic_write_json(
+        marker_path, {**marker, "status": "failed", "failed_at_utc": _utc_now(), "error": message}
+    )
+    print(
+        f"[fair_eval_test] {marker.get('model')}/{marker.get('region')} FAILED: {message}",
+        flush=True,
+    )
+    return True
 
 
 def evaluate_frozen_on_test(
@@ -149,6 +222,29 @@ def evaluate_frozen_on_test(
             "test_sample_hash": test_sample_hash,
             **git_info,
         },
+    )
+    # Record the attempt before any test label is scored: an interrupted run must leave a trace.
+    append_test_ledger(
+        ledger_path,
+        {
+            "timestamp_utc": started_utc,
+            "status": "started",
+            "model": model_kind,
+            "region": region,
+            "seeds": [int(s) for s in seeds],
+            "early_stop_mode": early_stop_mode,
+            "early_stop_sample_hash": str(early_stop_split.metadata.get("sample_hash", "")),
+            "test_sample_hash": test_sample_hash,
+            "test_input_hash": str(test_split.metadata.get("input_hash", "")),
+            "frozen_best_path": str(frozen_best_path),
+            "output_dir": str(out),
+            **git_info,
+        },
+    )
+    print(
+        f"[fair_eval_test] {model_kind}/{region} started seeds={list(seeds)} "
+        f"early_stop_mode={early_stop_mode} commit={git_info['git_short_commit']}",
+        flush=True,
     )
 
     per_seed = []
@@ -208,6 +304,10 @@ def evaluate_frozen_on_test(
             neural_overrides=neural_overrides,
         )
         elapsed = time.monotonic() - started
+        print(
+            f"[fair_eval_test] {model_kind}/{region} seed={seed} done in {elapsed:.0f}s diag={diag}",
+            flush=True,
+        )
         sorted_q = np.sort(np.asarray(quantiles, dtype=np.float64), axis=-1)
         point = sorted_q[..., 2]
         artifact = make_prediction_artifact(
@@ -295,6 +395,7 @@ def evaluate_frozen_on_test(
         ledger_path,
         {
             "timestamp_utc": finished_utc,
+            "status": "completed",
             "model": model_kind,
             "region": region,
             "seeds": [int(s) for s in seeds],
@@ -323,6 +424,11 @@ def evaluate_frozen_on_test(
             **git_info,
         },
     )
+    print(
+        f"[fair_eval_test] {model_kind}/{region} completed at {finished_utc}; "
+        f"results in {out / 'test_metrics.json'}",
+        flush=True,
+    )
     return result
 
 
@@ -342,17 +448,22 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, nargs="+", default=[2026, 2027, 2028])
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--n-jobs", type=int, default=8)
+    parser.add_argument("--allow-dirty", action="store_true",
+                        help="Permit running with uncommitted changes to tracked files (recorded in the ledger).")
     args = parser.parse_args()
 
-    # Check frozen_best and duplicate-execution marker before loading any test data.
+    # Check frozen_best, duplicate-execution marker and code provenance before loading any test data.
     load_frozen_best(args.frozen_best, expected_model=args.model)
     marker = args.output / MARKER_FILENAME
     if marker.exists():
         raise FileExistsError(f"Refusing duplicate test evaluation: marker already exists at {marker}")
+    if _git_provenance()["git_dirty"] and not args.allow_dirty:
+        raise SystemExit(
+            "Refusing to run: tracked files have uncommitted changes. "
+            "Commit the code that will be evaluated, or pass --allow-dirty to override."
+        )
 
-    from .datasets import load_forecast_config
-
-    cfg = load_forecast_config(args.config)
+    cfg = load_test_eval_config(args.config)
     splits = build_aligned_splits(
         cfg,
         args.region,
@@ -360,21 +471,31 @@ def main() -> None:
         end_exclusive=None,
     )
     tree_ov = {"n_jobs": int(args.n_jobs)} if args.model in ("lightgbm", "xgboost") else None
-    evaluate_frozen_on_test(
-        args.model,
-        args.frozen_best,
-        splits["train"],
-        splits["selection"],
-        splits["test"],
-        cfg,
-        output_dir=args.output,
-        ledger_path=args.ledger,
-        calibration=splits["calibration"],
-        seeds=tuple(args.seeds),
-        device=args.device,
-        early_stop_mode=args.early_stop_mode,
-        tree_overrides=tree_ov,
+    print(
+        "[fair_eval_test] splits loaded: "
+        + " ".join(f"{name}={len(split)}" for name, split in splits.items())
+        + f" (origins; effective cutoff {splits['test'].metadata.get('load_end_exclusive', 'n/a')})",
+        flush=True,
     )
+    try:
+        evaluate_frozen_on_test(
+            args.model,
+            args.frozen_best,
+            splits["train"],
+            splits["selection"],
+            splits["test"],
+            cfg,
+            output_dir=args.output,
+            ledger_path=args.ledger,
+            calibration=splits["calibration"],
+            seeds=tuple(args.seeds),
+            device=args.device,
+            early_stop_mode=args.early_stop_mode,
+            tree_overrides=tree_ov,
+        )
+    except BaseException as exc:  # every abort, including Ctrl-C, must leave a trace
+        record_failure(args.output, args.ledger, exc)
+        raise
 
 
 if __name__ == "__main__":
