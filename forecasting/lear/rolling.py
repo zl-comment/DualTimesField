@@ -137,6 +137,9 @@ def _fit_window_point_block_clean(
     include_daily_stats: bool,
 ) -> tuple[np.ndarray, PriceTransform, float, float]:
     """Fit one rolling window with per-horizon alpha selection and full-window refit."""
+    import warnings
+
+    from sklearn.exceptions import ConvergenceWarning
     from sklearn.linear_model import Lasso
 
     raw_y_tr = timeline.actual[train_idx]
@@ -219,7 +222,12 @@ def _fit_window_point_block_clean(
             all_mean, all_std = _safe_zscore_fit(x_all_raw)
             x_all = np.asfortranarray(_safe_zscore_apply(x_all_raw, all_mean, all_std))
             x_e = _safe_zscore_apply(x_e_raw, all_mean, all_std)
-            final_model = Lasso(alpha=best_alpha, max_iter=max_iter, tol=tol, copy_X=True).fit(x_all, y_full_a[:, h])
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", ConvergenceWarning)
+                final_model = Lasso(alpha=best_alpha, max_iter=max_iter, tol=tol, copy_X=True).fit(x_all, y_full_a[:, h])
+            for warning in caught:
+                # The refit that produces the forecast must converge; make any miss visible in the log.
+                print(f"[rolling_lear] final refit NOT converged: horizon={h} alpha={best_alpha:g} {warning.message}", flush=True)
             coef, intercept = final_model.coef_, float(final_model.intercept_)
         else:
             x_e = _safe_zscore_apply(x_e_raw, f_mean, f_std)
@@ -267,6 +275,9 @@ def run_rolling_lear(
     sim_mask = (timeline.origin_unix >= warmup_start_unix) & (timeline.origin_unix < eval_end_unix)
     sim_indices = np.flatnonzero(sim_mask)
     sim_origins = timeline.origin_unix[sim_indices]
+    step = int(refit_days) * DAY_SECONDS
+    total_blocks = (int(eval_end_unix) - int(sim_origins[0]) + step - 1) // step
+    blocks_done = 0
 
     q = np.asarray(quantile_levels, dtype=np.float64)
     horizon_count = timeline.actual.shape[1]
@@ -286,10 +297,12 @@ def run_rolling_lear(
     started = time.monotonic()
     cursor = int(sim_origins[0])
     while cursor < int(eval_end_unix):
+        block_started = time.monotonic()
         block_end = min(cursor + block_step, int(eval_end_unix))
         block_mask = (timeline.origin_unix >= cursor) & (timeline.origin_unix < block_end)
         block_idx = np.flatnonzero(block_mask)
         if not len(block_idx):
+            blocks_done += 1
             cursor = block_end
             continue
 
@@ -367,6 +380,14 @@ def run_rolling_lear(
         oos_target_end.append(timeline.target_time_unix[block_idx, -1])
         oos_point_raw.append(block_point)
         oos_actual_raw.append(block_actual)
+        blocks_done += 1
+        # Progress line for long rolling runs: block position and timing only.
+        print(
+            f"[rolling_lear] block {blocks_done}/{total_blocks} up to "
+            f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(int(block_end)))} "
+            f"eval_origins={int(np.count_nonzero(in_eval))} in {time.monotonic() - block_started:.0f}s",
+            flush=True,
+        )
         cursor = block_end
 
     order_idx = np.concatenate(eval_idx_chunks)
