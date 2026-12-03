@@ -69,13 +69,35 @@
 
 ## 5. 各地区/模型运行时实际代码 Commit 溯源记录
 
-由于 `NSW1` 启动期间同步修复了滚动 LEAR 与协议脚手架，以下如实记录各任务实际进程启动时磁盘对应的 commit：
+`NSW1` 第一批任务启动期间同步新增了滚动 LEAR 与协议脚手架，且当时的 worker 脚本不记录 commit。下表如实给出各任务**进程启动时**的 commit：「日志记录」指 START 行里的 `commit=` 字段，「推断」指按 git 提交时间与进程启动时间对照得出。
 
-| 地区 | 模型 | 运行时 `git commit` | 进程启动时间（UTC） / 状态 |
+| 地区 | 模型 | 运行时 `git commit` | 进程启动时间（UTC）/ 状态 |
 |---|---|---|---|
-| `NSW1` | `ddnn_jsu`、`patchtst`、`timexer`、`lightgbm`、`full`（内部参照） | `c714204` | `2026-12-02T12:31:04Z`（前 4 项已完成，`lightgbm` 运行中） |
-| `NSW1` | `mlp`、`xgboost` | `bbdcd96` | `12:45:39Z`（完成）、`13:08:09Z`（运行中） |
-| `NSW1` | `dlinear`、`gatets_adapter` | `6a9a6b4` | `13:15:29Z`（完成）、`13:56:xxZ`（运行中） |
-| `NSW1` | `linear`、`rolling_lear_cp` | `577f668` | 待启动（本协议提交后即运行） |
-| `QLD1` | 全部 9 个 HPO 模型 + `rolling_lear_cp` | `577f668` | 待启动（本协议提交后即运行） |
-| `TAS1` | 全部 9 个 HPO 模型 + `rolling_lear_cp` | `577f668` | 待启动（本协议提交后即运行） |
+| `NSW1` | `ddnn_jsu`、`patchtst`、`timexer`、`lightgbm`、`full`（内部参照） | `c714204`（推断） | `2026-12-02T12:31:04Z`，全部完成 |
+| `NSW1` | `mlp`、`xgboost` | `bbdcd96`（推断） | `12:45:39Z`、`13:08:09Z`，完成 |
+| `NSW1` | `dlinear`、`gatets_adapter` | `6a9a6b4`（推断） | `13:15:29Z`、`13:56:25Z`，完成 |
+| `NSW1` | `linear` | `b3930b4`（日志记录） | `14:08:29Z`，完成 |
+| `NSW1` | `rolling_lear_cp` | `b3930b4`（推断） | `14:17:11Z` 启动，`17:54:52Z` 完成 |
+| `QLD1` | `lightgbm` | `b3930b4`（日志记录） | `14:17:11Z`，完成 |
+| `QLD1` | 其余 8 个 HPO 模型 | `b3930b4`（日志记录） | `14:32:13Z`，完成 |
+| `QLD1` | `rolling_lear_cp` | `b3930b4`（推断） | `14:17:11Z` 启动，`18:24:33Z` 完成 |
+| `TAS1` | `lightgbm` | `b3930b4`（日志记录） | `14:17:11Z`，完成 |
+| `TAS1` | 其余 8 个 HPO 模型 | `b3930b4`（日志记录） | `14:32:13Z`，完成 |
+| `TAS1` | `rolling_lear_cp` | `b3930b4`（推断） | `14:17:11Z` 启动，`17:19:50Z` 完成 |
+
+说明：
+- `NSW1` 第一批（`12:31:04Z` 启动）与三个地区的 `rolling_lear_cp` 日志里没有 `commit=` 字段，启动时工作树是否干净也没有被记录。对照用的提交时间：`c714204` `12:30:28Z`、`bbdcd96` `12:35:30Z`、`6a9a6b4` `13:12:45Z`、`577f668`/`b3930b4` `14:05–14:06Z`。
+- 运行中途的提交不改变 9 个基线模型的计算路径（`git diff c714204 b3930b4`）：`bbdcd96` 只新增 `forecasting/lear/rolling.py`；`6a9a6b4` 只追加 `future_exogenous_full_standardizer`（仅滚动 LEAR 读取）；`577f668` 只新增 `linear` 搜索空间、worker 脚本与 Step 4 评估器；`b3930b4` 只有文档与协议配置。
+- 三份 `rolling_lear_cp/frozen_best.json` 由已完成的开发期运行写出（`frozen_at_code_commit = b3930b4`）。
+
+## 6. 第 4 步执行说明（2026-12-03 开跑前补充）
+
+- **命令**：`python -m forecasting.fair_eval_test --config configs/fair_sota/fair_baseline_v1.yaml --region <R> --model <M> --frozen-best outputs/fair_hpo_v3/<R>/<M>/frozen_best.json --output outputs/fair_hpo_v3_test/<R>/<M> --early-stop-mode selection_full --seeds 2026 2027 2028`；台账固定为 `docs/research/fair_baselines_test_ledger.json`。9 个 HPO 基线逐种子各拟合一次；`rolling_lear_cp` 是确定性结果，3 个种子文件内容相同。
+- **数据截止日**：`load_test_eval_config` 先把开发配置的 `load_end_exclusive`（`2023-01-01`）抬到测试期末尾（`2025-01-01`），再构建 `train`/`selection`/`calibration`/`test` 四个划分。所有数据统计量（价格、日历、外生特征的标准化与分位数截断）只在训练行上拟合，`preprocessing_hash` 的计算也剔除 `load_end_exclusive`，所以扩大加载范围不改变训练期的任何变换。
+- **台账与标记**：每格先写 `started`（标记写入之后、任何测试标签被评分之前），完成后写 `completed`；进程抛异常时命令行入口追加 `failed` 并把标记置为 `failed`。被 `SIGKILL`/`SIGTERM` 直接终止的进程只留下 `started` 与 `in_progress` 标记。台账写入持有独占文件锁，支持多进程并行。
+- **不自动重跑**：标记 `.test_eval_executed.json` 存在即拒绝重跑（含失败格），启动脚本同样跳过。确需重跑时必须先人工检查台账、再删除标记；重跑会留下新的 `started` 记录，历史不覆盖。
+- **代码状态**：已跟踪文件有未提交改动时评估器拒绝运行（`--allow-dirty` 可覆盖，不应使用）。每次运行的完整 commit 与脏标记写入台账和 `test_metrics.json`。
+- **日志**：只打印耗时与训练诊断（`best_epoch`、`selected_rounds`、滚动块进度，以及未收敛的滚动 LEAR 最终重拟合），不打印测试分数；分数只写入 `test_metrics.json` 与台账。
+- **滚动 LEAR 的 Lasso 收敛警告（披露，配方不变）**：开发期三个地区的 `rolling_lear_cp` 日志里有 sklearn `ConvergenceWarning`，约占全部 Lasso 拟合的 7%（`NSW1`）、10%（`QLD1`）、8%（`TAS1`）。在 `NSW1` 的 3 个开发期块（2022-07-01、2022-09-17、2022-12-16）上核查：未收敛只出现在 alpha 路径最小的一端（α ≤ 0.00068，几乎不正则），这些 alpha 没有被验证集选中；用于预测的 144 次最终重拟合全部收敛；把 `max_iter` 从 5000 提到 50000 后，两个窗口的预测逐位相同，选中的 alpha 完全一致。因此保持冻结配方（`max_iter=5000`）不变。测试期日志对未收敛的最终重拟合会打印 `final refit NOT converged` 行，汇总时按第 4 节第 3 条列出。核查只覆盖 `NSW1` 的 3 个块。
+- **设备**：与开发期一致——XGBoost 用 GPU，LightGBM 用 CPU（每次拟合 16 线程），其余模型用 GPU。设备只影响速度，逐次记录在结果文件里。
+- **预计耗时**（开发期单次拟合耗时 × 3 种子，另加每格几分钟的数据加载）：GPU 模型每格 1–80 分钟（最长 `QLD1/gatets_adapter`），LightGBM 每地区 65–143 分钟，`rolling_lear_cp` 每地区约 13–17 小时（113 个块；开发期 27 个块用时 3.0–4.1 小时），是总时长的长板。
