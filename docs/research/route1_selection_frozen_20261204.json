@@ -1,0 +1,407 @@
+{
+  "protocol": "route1-dev-v1",
+  "selection_folds": [
+    "2020",
+    "2022H1"
+  ],
+  "baseline_selection": {
+    "2020": {
+      "qs": 10.967290813149262,
+      "mae": 16.07788025359476,
+      "rmse": 126.45963397699028,
+      "cov80": 0.7995710154852947,
+      "cov90": 0.8904250529493082,
+      "w80": 34.92280591106965,
+      "w90": 53.63627116473126
+    },
+    "2022H1": {
+      "qs": 47.24998058119505,
+      "mae": 78.5471733914993,
+      "rmse": 375.0607272343811,
+      "cov80": 0.7509867828949061,
+      "cov90": 0.8819942657306693,
+      "w80": 189.16896795459877,
+      "w90": 287.78539965821057
+    },
+    "2020_by_region": {
+      "NSW1": {
+        "qs": 16.221099902311344,
+        "mae": 20.536715413136523,
+        "rmse": 285.3560116414724,
+        "cov80": 0.800588783624396,
+        "cov90": 0.8908277213407906,
+        "w80": 27.02367115128244,
+        "w90": 41.14888924285809
+      },
+      "QLD1": {
+        "qs": 7.113322469530068,
+        "mae": 11.311603229235889,
+        "rmse": 44.444589024380456,
+        "cov80": 0.8150563101624624,
+        "cov90": 0.9076827226724499,
+        "w80": 33.83482641553691,
+        "w90": 58.037601868218694
+      },
+      "TAS1": {
+        "qs": 9.567450067606377,
+        "mae": 16.385322118411874,
+        "rmse": 49.57830126511802,
+        "cov80": 0.7830679526690256,
+        "cov90": 0.872764714834684,
+        "w80": 43.909920166389604,
+        "w90": 61.722322383117024
+      }
+    },
+    "2022H1_by_region": {
+      "NSW1": {
+        "qs": 40.00935161320274,
+        "mae": 75.22408942177525,
+        "rmse": 253.79814894577524,
+        "cov80": 0.7324596929723058,
+        "cov90": 0.8941217310807683,
+        "w80": 187.64511170257342,
+        "w90": 311.93983719605956
+      },
+      "QLD1": {
+        "qs": 70.21021806502044,
+        "mae": 108.97730919906411,
+        "rmse": 568.0311125406874,
+        "cov80": 0.8094866157525265,
+        "cov90": 0.913330247627864,
+        "w80": 291.2716100209085,
+        "w90": 425.8307303457314
+      },
+      "TAS1": {
+        "qs": 31.53037206536197,
+        "mae": 51.44012155365854,
+        "rmse": 303.3529202166806,
+        "cov80": 0.7110140399598859,
+        "cov90": 0.8385308184833757,
+        "w80": 88.59018214031437,
+        "w90": 125.5856314328406
+      }
+    }
+  },
+  "SW_Winner": {
+    "name": "static_unif2y",
+    "params": {
+      "kernel_id": "unif2y",
+      "mode": "weighted",
+      "window_long_days": 730,
+      "refit_days": null,
+      "tau_slow_days": 1000000000.0,
+      "tau_fast_days": 1000000000.0,
+      "alpha_fast": 0.0,
+      "min_weight": 0.05
+    },
+    "strict_feasible": false,
+    "feasible_count": 0,
+    "metrics": {
+      "name": "static_unif2y",
+      "params": {
+        "kernel_id": "unif2y",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": null,
+        "tau_slow_days": 1000000000.0,
+        "tau_fast_days": 1000000000.0,
+        "alpha_fast": 0.0,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 11.823180525013756,
+      "macro_mae_2020": 17.057449655748318,
+      "macro_qs_2022H1": 58.722410060343485,
+      "macro_mae_2022H1": 89.46623401687225,
+      "ratio_2020": 1.0780402130705171,
+      "ratio_2022H1": 1.2428028400865487,
+      "objective": 1.160421526578533,
+      "max_cov_worsen_2020": 0.10021877259064804,
+      "max_cov_worsen_2022H1": 0.30867661806680546,
+      "max_cov_worsen": 0.30867661806680546,
+      "feasible": false,
+      "violation": 0.29367661806680545
+    }
+  },
+  "Roll_Winner": {
+    "name": "roll42_balanced",
+    "params": {
+      "kernel_id": "balanced",
+      "mode": "weighted",
+      "window_long_days": 730,
+      "refit_days": 42,
+      "tau_slow_days": 540.0,
+      "tau_fast_days": 56.0,
+      "alpha_fast": 0.35,
+      "min_weight": 0.05
+    },
+    "strict_feasible": false,
+    "feasible_count": 0,
+    "metrics": {
+      "name": "roll42_balanced",
+      "params": {
+        "kernel_id": "balanced",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": 42,
+        "tau_slow_days": 540.0,
+        "tau_fast_days": 56.0,
+        "alpha_fast": 0.35,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 10.868142282241577,
+      "macro_mae_2020": 15.27302401662306,
+      "macro_qs_2022H1": 48.912485675111675,
+      "macro_mae_2022H1": 69.66726341949413,
+      "ratio_2020": 0.9909596150410445,
+      "ratio_2022H1": 1.035185307453402,
+      "objective": 1.0130724612472233,
+      "max_cov_worsen_2020": 0.09145360118707924,
+      "max_cov_worsen_2022H1": 0.18344519015659955,
+      "max_cov_worsen": 0.18344519015659955,
+      "feasible": false,
+      "violation": 0.16844519015659953
+    }
+  },
+  "R1_Winner": {
+    "name": "roll42_balanced",
+    "params": {
+      "kernel_id": "balanced",
+      "mode": "weighted",
+      "window_long_days": 730,
+      "refit_days": 42,
+      "tau_slow_days": 540.0,
+      "tau_fast_days": 56.0,
+      "alpha_fast": 0.35,
+      "min_weight": 0.05
+    },
+    "strict_feasible": false,
+    "feasible_count": 0,
+    "metrics": {
+      "name": "roll42_balanced",
+      "params": {
+        "kernel_id": "balanced",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": 42,
+        "tau_slow_days": 540.0,
+        "tau_fast_days": 56.0,
+        "alpha_fast": 0.35,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 10.868142282241577,
+      "macro_mae_2020": 15.27302401662306,
+      "macro_qs_2022H1": 48.912485675111675,
+      "macro_mae_2022H1": 69.66726341949413,
+      "ratio_2020": 0.9909596150410445,
+      "ratio_2022H1": 1.035185307453402,
+      "objective": 1.0130724612472233,
+      "max_cov_worsen_2020": 0.09145360118707924,
+      "max_cov_worsen_2022H1": 0.18344519015659955,
+      "max_cov_worsen": 0.18344519015659955,
+      "feasible": false,
+      "violation": 0.16844519015659953
+    }
+  },
+  "all_candidates": [
+    {
+      "name": "static_unif2y",
+      "params": {
+        "kernel_id": "unif2y",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": null,
+        "tau_slow_days": 1000000000.0,
+        "tau_fast_days": 1000000000.0,
+        "alpha_fast": 0.0,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 11.823180525013756,
+      "macro_mae_2020": 17.057449655748318,
+      "macro_qs_2022H1": 58.722410060343485,
+      "macro_mae_2022H1": 89.46623401687225,
+      "ratio_2020": 1.0780402130705171,
+      "ratio_2022H1": 1.2428028400865487,
+      "objective": 1.160421526578533,
+      "max_cov_worsen_2020": 0.10021877259064804,
+      "max_cov_worsen_2022H1": 0.30867661806680546,
+      "max_cov_worsen": 0.30867661806680546,
+      "feasible": false,
+      "violation": 0.29367661806680545
+    },
+    {
+      "name": "sw_balanced",
+      "params": {
+        "kernel_id": "balanced",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": null,
+        "tau_slow_days": 540.0,
+        "tau_fast_days": 56.0,
+        "alpha_fast": 0.35,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 11.843375525941,
+      "macro_mae_2020": 17.071609515703532,
+      "macro_qs_2022H1": 58.45184175838687,
+      "macro_mae_2022H1": 89.33630623824983,
+      "ratio_2020": 1.0798815977179481,
+      "ratio_2022H1": 1.2370765244642246,
+      "objective": 1.1584790610910862,
+      "max_cov_worsen_2020": 0.1690417760529621,
+      "max_cov_worsen_2022H1": 0.3253490704312273,
+      "max_cov_worsen": 0.3253490704312273,
+      "feasible": false,
+      "violation": 0.3103490704312273
+    },
+    {
+      "name": "sw_agile",
+      "params": {
+        "kernel_id": "agile",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": null,
+        "tau_slow_days": 365.0,
+        "tau_fast_days": 28.0,
+        "alpha_fast": 0.5,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 11.873630099347059,
+      "macro_mae_2020": 17.132967557419274,
+      "macro_qs_2022H1": 58.68978623099937,
+      "macro_mae_2022H1": 89.96713381750946,
+      "ratio_2020": 1.0826402164070583,
+      "ratio_2022H1": 1.2421123883880967,
+      "objective": 1.1623763023975775,
+      "max_cov_worsen_2020": 0.17851558041319493,
+      "max_cov_worsen_2022H1": 0.3264965671526653,
+      "max_cov_worsen": 0.3264965671526653,
+      "feasible": false,
+      "violation": 0.31149656715266527
+    },
+    {
+      "name": "roll84_unif2y",
+      "params": {
+        "kernel_id": "unif2y",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": 84,
+        "tau_slow_days": 1000000000.0,
+        "tau_fast_days": 1000000000.0,
+        "alpha_fast": 0.0,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 10.996767099750613,
+      "macro_mae_2020": 15.552504223411402,
+      "macro_qs_2022H1": 54.98931129531325,
+      "macro_mae_2022H1": 84.20483124506269,
+      "ratio_2020": 1.0026876543262635,
+      "ratio_2022H1": 1.1637954263456007,
+      "objective": 1.0832415403359321,
+      "max_cov_worsen_2020": 0.08698303085644721,
+      "max_cov_worsen_2022H1": 0.25634498187148036,
+      "max_cov_worsen": 0.25634498187148036,
+      "feasible": false,
+      "violation": 0.24134498187148035
+    },
+    {
+      "name": "roll84_balanced",
+      "params": {
+        "kernel_id": "balanced",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": 84,
+        "tau_slow_days": 540.0,
+        "tau_fast_days": 56.0,
+        "alpha_fast": 0.35,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 10.929736428766214,
+      "macro_mae_2020": 15.430345728691867,
+      "macro_qs_2022H1": 55.22202132334442,
+      "macro_mae_2022H1": 84.51513335553089,
+      "ratio_2020": 0.9965757829328258,
+      "ratio_2022H1": 1.1687205083280428,
+      "objective": 1.0826481456304342,
+      "max_cov_worsen_2020": 0.10441349922002818,
+      "max_cov_worsen_2022H1": 0.2689288744889301,
+      "max_cov_worsen": 0.2689288744889301,
+      "feasible": false,
+      "violation": 0.2539288744889301
+    },
+    {
+      "name": "roll84_agile",
+      "params": {
+        "kernel_id": "agile",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": 84,
+        "tau_slow_days": 365.0,
+        "tau_fast_days": 28.0,
+        "alpha_fast": 0.5,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 10.952251656981089,
+      "macro_mae_2020": 15.444638239841519,
+      "macro_qs_2022H1": 55.728759209588496,
+      "macro_mae_2022H1": 84.80941370082786,
+      "ratio_2020": 0.9986287264170891,
+      "ratio_2022H1": 1.1794451240847261,
+      "objective": 1.0890369252509076,
+      "max_cov_worsen_2020": 0.11489080394171147,
+      "max_cov_worsen_2022H1": 0.27664313816246244,
+      "max_cov_worsen": 0.27664313816246244,
+      "feasible": false,
+      "violation": 0.26164313816246243
+    },
+    {
+      "name": "roll42_balanced",
+      "params": {
+        "kernel_id": "balanced",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": 42,
+        "tau_slow_days": 540.0,
+        "tau_fast_days": 56.0,
+        "alpha_fast": 0.35,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 10.868142282241577,
+      "macro_mae_2020": 15.27302401662306,
+      "macro_qs_2022H1": 48.912485675111675,
+      "macro_mae_2022H1": 69.66726341949413,
+      "ratio_2020": 0.9909596150410445,
+      "ratio_2022H1": 1.035185307453402,
+      "objective": 1.0130724612472233,
+      "max_cov_worsen_2020": 0.09145360118707924,
+      "max_cov_worsen_2022H1": 0.18344519015659955,
+      "max_cov_worsen": 0.18344519015659955,
+      "feasible": false,
+      "violation": 0.16844519015659953
+    },
+    {
+      "name": "roll42_agile",
+      "params": {
+        "kernel_id": "agile",
+        "mode": "weighted",
+        "window_long_days": 730,
+        "refit_days": 42,
+        "tau_slow_days": 365.0,
+        "tau_fast_days": 28.0,
+        "alpha_fast": 0.5,
+        "min_weight": 0.05
+      },
+      "macro_qs_2020": 10.909137458417701,
+      "macro_mae_2020": 15.276814595980769,
+      "macro_qs_2022H1": 49.29783567135666,
+      "macro_mae_2022H1": 69.7345887567048,
+      "ratio_2020": 0.9946975642642906,
+      "ratio_2022H1": 1.043340866281258,
+      "objective": 1.0190192152727744,
+      "max_cov_worsen_2020": 0.10168835368869622,
+      "max_cov_worsen_2022H1": 0.1893851731852194,
+      "max_cov_worsen": 0.1893851731852194,
+      "feasible": false,
+      "violation": 0.1743851731852194
+    }
+  ]
+}

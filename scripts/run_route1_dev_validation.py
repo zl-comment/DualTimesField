@@ -649,8 +649,8 @@ def _render_markdown(results: dict[str, Any]) -> str:
         q = boot["qs_diff"]
         ma = boot["mae_diff"]
         lines.append(
-            f"| `{boot['fold']}` | `{cid}` | {q['mean']:+.4f} [{q['ci_low']:+.4f}, {q['ci_high']:+.4f}] | "
-            f"{ma['mean']:+.4f} [{ma['ci_low']:+.4f}, {ma['ci_high']:+.4f}] |"
+            f"| `{boot['fold']}` | `{cid}` | {q['mean_diff']:+.4f} [{q['ci_low']:+.4f}, {q['ci_high']:+.4f}] | "
+            f"{ma['mean_diff']:+.4f} [{ma['ci_low']:+.4f}, {ma['ci_high']:+.4f}] |"
         )
 
     lines += ["", "### 4.2 门槛汇总"]
