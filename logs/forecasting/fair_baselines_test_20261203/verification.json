@@ -1,0 +1,371 @@
+{
+ "protocol_id": "fair-baselines-v1",
+ "protocol_doc": "docs/research/fair_baselines_protocol_20261202.md",
+ "scope": "only_rerun_fair_baselines_10_models_90_cells",
+ "code_commit": "ac3db99",
+ "git_dirty": false,
+ "ledger": "docs/research/fair_baselines_test_ledger.json",
+ "ledger_status_counts": {
+  "started": 30,
+  "completed": 30
+ },
+ "first_started_utc": "2026-12-03T08:57:37Z",
+ "last_completed_utc": "2026-12-03T22:51:35Z",
+ "test_split": {
+  "period": "2023-01-01..2025-01-01 (Australia/Brisbane)",
+  "n_origins": 17521,
+  "horizon_hours": 24
+ },
+ "row_check": "origin_unix and target_time_unix compared across all 90 files; actual prices compared within each region",
+ "files_checked": 90,
+ "files_on_identical_test_rows": 90,
+ "row_mismatches": [],
+ "rescored_matches_saved_metrics": true,
+ "rescore_mismatches": [],
+ "macro_rule": "per seed equal-weight mean over NSW1/QLD1/TAS1, then mean and sample sd (ddof=1) over seeds",
+ "early_stop_epoch_le_2": [
+  {
+   "model": "dlinear",
+   "region": "NSW1",
+   "seed": 2026,
+   "best_epoch": 2
+  },
+  {
+   "model": "dlinear",
+   "region": "NSW1",
+   "seed": 2027,
+   "best_epoch": 2
+  },
+  {
+   "model": "dlinear",
+   "region": "NSW1",
+   "seed": 2028,
+   "best_epoch": 2
+  },
+  {
+   "model": "linear",
+   "region": "NSW1",
+   "seed": 2026,
+   "best_epoch": 2
+  },
+  {
+   "model": "linear",
+   "region": "NSW1",
+   "seed": 2027,
+   "best_epoch": 2
+  },
+  {
+   "model": "linear",
+   "region": "NSW1",
+   "seed": 2028,
+   "best_epoch": 2
+  },
+  {
+   "model": "gatets_adapter",
+   "region": "TAS1",
+   "seed": 2026,
+   "best_epoch": 0
+  },
+  {
+   "model": "gatets_adapter",
+   "region": "TAS1",
+   "seed": 2027,
+   "best_epoch": 0
+  },
+  {
+   "model": "gatets_adapter",
+   "region": "TAS1",
+   "seed": 2028,
+   "best_epoch": 1
+  },
+  {
+   "model": "patchtst",
+   "region": "NSW1",
+   "seed": 2026,
+   "best_epoch": 1
+  },
+  {
+   "model": "patchtst",
+   "region": "NSW1",
+   "seed": 2027,
+   "best_epoch": 1
+  },
+  {
+   "model": "patchtst",
+   "region": "NSW1",
+   "seed": 2028,
+   "best_epoch": 2
+  },
+  {
+   "model": "mlp",
+   "region": "NSW1",
+   "seed": 2026,
+   "best_epoch": 0
+  },
+  {
+   "model": "mlp",
+   "region": "NSW1",
+   "seed": 2027,
+   "best_epoch": 0
+  },
+  {
+   "model": "mlp",
+   "region": "NSW1",
+   "seed": 2028,
+   "best_epoch": 0
+  }
+ ],
+ "rolling_nonconverged_final_refits": {
+  "NSW1": {
+   "final_refits_not_converged": 27,
+   "final_refits_total": 5424,
+   "blocks_affected": 10,
+   "blocks_total": 113,
+   "smallest_alphas_only": true
+  },
+  "QLD1": {
+   "final_refits_not_converged": 48,
+   "final_refits_total": 5424,
+   "blocks_affected": 19,
+   "blocks_total": 113,
+   "smallest_alphas_only": true
+  },
+  "TAS1": {
+   "final_refits_not_converged": 122,
+   "final_refits_total": 5424,
+   "blocks_affected": 30,
+   "blocks_total": 113,
+   "smallest_alphas_only": true
+  }
+ },
+ "rolling_explosion": {
+  "NSW1": {
+   "official_rescored": {
+    "quantile_score_proxy": 40.918008835463645,
+    "mae": 58.088771278764774,
+    "rmse_pooled": 3926.72711479962,
+    "coverage_80": 0.7973550786675038,
+    "coverage_90": 0.895375549340791
+   },
+   "matches_saved_metrics": true,
+   "point_max": 1536851.400319856,
+   "point_min": -16042.757095720592,
+   "cells_total": 420504,
+   "cells_any_quantile_above_16600": 11,
+   "cells_point_above_1000": 692,
+   "cells_point_above_10000": 10,
+   "share_of_qs_from_exploded_cells": 0.21320978923331407,
+   "qs Contribution of exploded cells (2 x mean over all cells)": 8.724120039656087,
+   "weeks_with_exploded_cells": {
+    "1698537600": 9,
+    "1714867200": 2
+   },
+   "capped": {
+    "market_cap_16600": {
+     "quantile_score_proxy": 32.48609225561557,
+     "mae": 46.325749441092064,
+     "rmse_pooled": 385.24675987195513,
+     "coverage_80": 0.7973550786675038,
+     "coverage_90": 0.895375549340791
+    },
+    "administered_cap_600": {
+     "quantile_score_proxy": 33.0726775219981,
+     "mae": 45.298618978190625,
+     "rmse_pooled": 389.61463789632523,
+     "coverage_80": 0.7969626923881818,
+     "coverage_90": 0.894811939957765
+    }
+   }
+  },
+  "QLD1": {
+   "official_rescored": {
+    "quantile_score_proxy": 25.673450648569013,
+    "mae": 38.62109016475279,
+    "rmse_pooled": 260.06944491730343,
+    "coverage_80": 0.7987748035690505,
+    "coverage_90": 0.8954896980765938
+   },
+   "matches_saved_metrics": true,
+   "point_max": 4009.304424612139,
+   "point_min": -211.78732906473095,
+   "cells_total": 420504,
+   "cells_any_quantile_above_16600": 0,
+   "cells_point_above_1000": 312,
+   "cells_point_above_10000": 0,
+   "share_of_qs_from_exploded_cells": 0.0,
+   "qs Contribution of exploded cells (2 x mean over all cells)": 0.0,
+   "weeks_with_exploded_cells": {},
+   "capped": {
+    "market_cap_16600": {
+     "quantile_score_proxy": 25.673450648569013,
+     "mae": 38.62109016475279,
+     "rmse_pooled": 260.06944491730343,
+     "coverage_80": 0.7987748035690505,
+     "coverage_90": 0.8954896980765938
+    },
+    "administered_cap_600": {
+     "quantile_score_proxy": 26.499556408298602,
+     "mae": 38.54417359594978,
+     "rmse_pooled": 265.3637106514521,
+     "coverage_80": 0.7984157106710044,
+     "coverage_90": 0.8948690143256663
+    }
+   }
+  },
+  "TAS1": {
+   "official_rescored": {
+    "quantile_score_proxy": 23.553705244672503,
+    "mae": 38.494555061425295,
+    "rmse_pooled": 2742.58985514893,
+    "coverage_80": 0.8127080836329738,
+    "coverage_90": 0.9035942583185891
+   },
+   "matches_saved_metrics": true,
+   "point_max": 1219171.0085388697,
+   "point_min": -61386.35216220442,
+   "cells_total": 420504,
+   "cells_any_quantile_above_16600": 15,
+   "cells_point_above_1000": 35,
+   "cells_point_above_10000": 14,
+   "share_of_qs_from_exploded_cells": 0.2749664817640995,
+   "qs Contribution of exploded cells (2 x mean over all cells)": 6.476479463636216,
+   "weeks_with_exploded_cells": {
+    "1677369600": 5,
+    "1698537600": 3,
+    "1709424000": 4,
+    "1716076800": 3
+   },
+   "capped": {
+    "market_cap_16600": {
+     "quantile_score_proxy": 17.39655756739196,
+     "mae": 29.723275958186818,
+     "rmse_pooled": 173.92722066315903,
+     "coverage_80": 0.8127080836329738,
+     "coverage_90": 0.9035942583185891
+    },
+    "administered_cap_600": {
+     "quantile_score_proxy": 17.06690930107256,
+     "mae": 29.34894670604851,
+     "rmse_pooled": 157.7392309227063,
+     "coverage_80": 0.8126082034891463,
+     "coverage_90": 0.9034325476095352
+    }
+   }
+  }
+ },
+ "rolling_capped_diagnostic_macro": {
+  "market_cap_16600": {
+   "quantile_score_proxy": 25.185366823858846,
+   "mae": 38.223371854677225,
+   "rmse_pooled": 273.08114181747254
+  },
+  "administered_cap_600": {
+   "quantile_score_proxy": 25.546381077123087,
+   "mae": 37.73057976006297,
+   "rmse_pooled": 270.90585982349455
+  }
+ },
+ "refit_diagnostic": {
+  "blocks_expected": 59,
+  "blocks_done": 59,
+  "reports": [
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block001.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block011.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block025.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block036.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block037.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block040.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block042.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block043.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block107.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/NSW1_block108.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block015.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block027.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block028.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block029.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block059.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block060.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block063.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block064.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block065.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block087.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block092.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block094.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block095.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block096.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block097.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block098.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block099.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block107.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/QLD1_block108.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block001.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block020.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block026.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block030.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block032.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block033.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block035.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block037.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block044.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block047.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block055.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block056.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block062.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block063.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block064.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block071.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block074.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block075.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block076.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block077.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block090.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block096.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block097.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block098.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block099.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block100.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block101.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block103.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block112.json",
+   "outputs/fair_hpo_v3_test/summary/rolling_convergence/TAS1_block113.json"
+  ],
+  "summary": {
+   "blocks_done": 59,
+   "blocks_expected": 59,
+   "blocks_done_by_region": {
+    "NSW1": "10/10",
+    "QLD1": "19/19",
+    "TAS1": "30/30"
+   },
+   "affected_fits": 197,
+   "affected_fits_in_log": 197,
+   "blocks_reproduced": "57/57",
+   "final_refits_not_converged_by_limit": {
+    "5000": 197,
+    "50000": 160,
+    "500000": 0
+   },
+   "reference_limit": 50000,
+   "reference_converged": 87,
+   "same_alpha": 165,
+   "mean_abs_diff_median": 0.5358992986149345,
+   "mean_abs_diff_max": 6.153534308288592,
+   "max_abs_diff_median": 2.306338577092106,
+   "max_abs_diff_max": 70.15104443951557,
+   "fits_moved_more_than_1": 63,
+   "fits_moved_more_than_100": 0
+  }
+ },
+ "rolling_explosion_blocks_with_nonconverged_refits": {
+  "NSW1": {
+   "52": false,
+   "79": false
+  },
+  "TAS1": {
+   "17": false,
+   "52": false,
+   "70": false,
+   "81": false
+  }
+ }
+}

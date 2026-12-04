@@ -1,0 +1,763 @@
+{
+  "state": "complete",
+  "published": "2026-12-04",
+  "protocol_id": "fair-baselines-v1",
+  "fair_code_commit": "ac3db99",
+  "outputs": 10,
+  "cells": 90,
+  "static_baseline_outputs": 9,
+  "rolling_recalibration_outputs": [
+    "rolling_lear_cp"
+  ],
+  "rows_from_earlier_pipelines": "none; Full_joint and its controls, the foundation models and the legacy variants stay in main_comparison_20261023",
+  "test_ledger": {
+    "path": "/root/workspace/Code/DualTimesField/docs/research/fair_baselines_test_ledger.json",
+    "sha256": "aabeef74889372c4d321cf9d2da797390f626de1dbf3366bda27aae3713d2c67",
+    "status_counts": {
+      "started": 30,
+      "completed": 30
+    },
+    "first_started_utc": "2026-12-03T08:57:37Z",
+    "last_completed_utc": "2026-12-03T22:51:35Z"
+  },
+  "cells_rescored_exactly": true,
+  "all_cells_on_previous_table_test_rows": true,
+  "macro_rule": "per seed equal-weight mean over NSW1/QLD1/TAS1, then mean and sample SD (ddof=1) over seeds",
+  "reference_rows_from": {
+    "path": "/root/workspace/Code/DualTimesField/logs/forecasting/main_comparison_20261023",
+    "verification_sha256": "27a7f756e8c67283473d20218cc3fa6401a7d0aebe68fb17f47782cac9733c7d"
+  },
+  "fair_table": {
+    "path": "/root/workspace/Code/DualTimesField/logs/forecasting/fair_baselines_test_20261203",
+    "verification_sha256": "80327a52e54e08c2b306af86b8aa7bfe276e3f8dd245d901836141d444127dc1"
+  },
+  "generator_sha256": "512bdd67a6402584d9d3b426c9c9ddc7f143e0d35e1c2aaf9def15ecebbc7b6e",
+  "artifacts": [
+    {
+      "model": "baseline_lightgbm",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/lightgbm/seed2026.npz",
+      "sha256": "0a53835baa65cf943ef40b2644bb0fe27dda74da23953c0f7c7c0a88c87a9fee"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/lightgbm/seed2027.npz",
+      "sha256": "0a53835baa65cf943ef40b2644bb0fe27dda74da23953c0f7c7c0a88c87a9fee"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/lightgbm/seed2028.npz",
+      "sha256": "0a53835baa65cf943ef40b2644bb0fe27dda74da23953c0f7c7c0a88c87a9fee"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/lightgbm/seed2026.npz",
+      "sha256": "d65a755d2ec9f5bf86e51a1d7d1a118c8078f1024a2500b616db366f9587c4f4"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/lightgbm/seed2027.npz",
+      "sha256": "73b655dde910e9a978d0c9e4bb2d75145daf89456041435ec68fc748263a2768"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/lightgbm/seed2028.npz",
+      "sha256": "4f9b0b92ea1eaa22aad05a1da999a326d712a9ca97ff58607aa4f298ff42ba03"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/lightgbm/seed2026.npz",
+      "sha256": "833108e14f97e720139f9474ef01e873234ea9fae5a97d74141ab2ec0c120634"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/lightgbm/seed2027.npz",
+      "sha256": "fe614ba8c8b3cd42be9e8586885be748ba6bd7c590aac4ccbc7f26517442aae5"
+    },
+    {
+      "model": "baseline_lightgbm",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/lightgbm/seed2028.npz",
+      "sha256": "e409c2fe997f1f90b2c9b4a778c8b9b417bf43de4ebc97432a38212118da1e4b"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/xgboost/seed2026.npz",
+      "sha256": "e16c710723a33d213e8a194444beeeb599ed1ca1f595ddbed56c4727a77a63ab"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/xgboost/seed2027.npz",
+      "sha256": "c5668ec7df8b605791c8d021cf114472e84e6b1d2f8fbcf87f0a235c32c05e93"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/xgboost/seed2028.npz",
+      "sha256": "bd85ce5c89154ed578b2de980cd43d9c708c96c1ad2a23a362f66065c960804b"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/xgboost/seed2026.npz",
+      "sha256": "1ab874844f6337181801120c509d84d70b854c164346fff1e6b771e69c54e3df"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/xgboost/seed2027.npz",
+      "sha256": "0c736342cf11cef12b537bae3fbf0d0fa6b7c763b1e74e6622ddde12d785d337"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/xgboost/seed2028.npz",
+      "sha256": "02079c4b1e7c3edaa5ce077be581c4048df81906fa527c4125d88e3bb0f399db"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/xgboost/seed2026.npz",
+      "sha256": "b13fd25d49b3c4b66d1f236b8bf0d03a9b65f4d6de3490565c3e8e00ccbdcaab"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/xgboost/seed2027.npz",
+      "sha256": "8c32987eb1cde1366806762327cbece25ebbc122c966f807bead0c7e24e680bc"
+    },
+    {
+      "model": "baseline_xgboost",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/xgboost/seed2028.npz",
+      "sha256": "fe971b199d79678106ea949b16b602a594148ebc27fb2ee101b6fa978832f586"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/patchtst/seed2026.npz",
+      "sha256": "c78d2274dbbb4f41e908e6b9ee819b89b02a3946a14bc4a5aa9a0d2f3e4dbf51"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/patchtst/seed2027.npz",
+      "sha256": "84763e2ffc7065e4d85f38d760c1d2d02d79190e38dd98062408613f959c3e46"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/patchtst/seed2028.npz",
+      "sha256": "3283c7ed74c2200360d30a6146b42638816547e4a310798f21d5933e1620397c"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/patchtst/seed2026.npz",
+      "sha256": "daadcc00060f67907e4705010fae31c2cabc77b0c8d0a797bc0788fddea36eeb"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/patchtst/seed2027.npz",
+      "sha256": "9b73918f1d61f428350b0e8d2b3442d566a4040c69cc31971d4da6633da909b3"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/patchtst/seed2028.npz",
+      "sha256": "444879876c012cf6adbbc595f57c8883cb64cf5dcac2176891212fc5b8d09001"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/patchtst/seed2026.npz",
+      "sha256": "2f4d2e5c7496b3151799738bd23a2ad4dcb5c42e2ba77f2f699646965bf621ca"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/patchtst/seed2027.npz",
+      "sha256": "c47fcf73bfd587d55b5d11d916ccf0b39d61eaeb581ad040a59dcba9bdb8c533"
+    },
+    {
+      "model": "baseline_patchtst",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/patchtst/seed2028.npz",
+      "sha256": "3ac9e8964709e686ab178f79927b7145073e7894722d3a19f55f1a234cc4e64e"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/gatets_adapter/seed2026.npz",
+      "sha256": "6cebc4dc139575b7e61f5fa7a767b20721e8055d706ce8d087509b4ad8947574"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/gatets_adapter/seed2027.npz",
+      "sha256": "8023df08ef2dd7b2e1ff92d574cb75943567f4e629c5cef38125b88fcf859a27"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/gatets_adapter/seed2028.npz",
+      "sha256": "e95824d3857f914e20c2609a550ffbd8588a1e190c0e35a9e00d96d9ffe81815"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/gatets_adapter/seed2026.npz",
+      "sha256": "4e6e672d273c398938223b8d17530e1e58b28bbbcf6bfbf1b5580c52ae5aa800"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/gatets_adapter/seed2027.npz",
+      "sha256": "ed6a96c2f31873fa338ec768e17e3b65804dabe1cb50d47f9144d664d82d0373"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/gatets_adapter/seed2028.npz",
+      "sha256": "b6d472ae92154fd4898f0747ad8ea01ef3ecd4ca3a71c52267ddcda08cfe465a"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/gatets_adapter/seed2026.npz",
+      "sha256": "177cd5231a322be25882d0c8434dcaaf36d20d8ed3af546354d99825eefe47ee"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/gatets_adapter/seed2027.npz",
+      "sha256": "330eee8a8e65aee744aba80abaebd56eb006238cf3ef91f3d8953bc10c787ced"
+    },
+    {
+      "model": "baseline_gatets_adapter",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/gatets_adapter/seed2028.npz",
+      "sha256": "7d8385fac6ffa868af224827ea9351127dfcc4f1659f5e25b5885101a8af62df"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/timexer/seed2026.npz",
+      "sha256": "566847de77664754ac92a8e9723a0a4900df6412b4089b4ac1b5d6ffb32003b1"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/timexer/seed2027.npz",
+      "sha256": "f0faaeba9b7c353632249c0bd57d6c58f227fb4c5b6ddb06b48936f9e8f3616d"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/timexer/seed2028.npz",
+      "sha256": "d7f12e7ee6219fd39d15a902ad235b403b995a22cf073daec97de70f849723bf"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/timexer/seed2026.npz",
+      "sha256": "bb059b9644c4971f165f671eb2c02f7d2f16616e8d734879cef117534a3d23fd"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/timexer/seed2027.npz",
+      "sha256": "fe8b773e9861678e49167b019a617a451eed68ee6ee673caa74af67cec4a1562"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/timexer/seed2028.npz",
+      "sha256": "93a3a15cd7483fc94eb13127a586bbab4a694a9e8105d8344d015ac477f198ba"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/timexer/seed2026.npz",
+      "sha256": "91d203b0efade646de54c186487eff3f78fa84a62b535e13d7d4ecf0d3c39000"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/timexer/seed2027.npz",
+      "sha256": "0a98c7b6899d07d02766cba22a935da839d2bf13e6bc995889b1037e6d9e187c"
+    },
+    {
+      "model": "baseline_timexer",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/timexer/seed2028.npz",
+      "sha256": "c4e0c82e0e66e5b76891e98e63debbac78935bad943f429280f10dcfa7497c1c"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/linear/seed2026.npz",
+      "sha256": "2c7c8ef1799401f523600245c260dd3c0daf2cbfa429da05254f2433af3a9785"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/linear/seed2027.npz",
+      "sha256": "85e989d1b8985d552af7fb492f01ca78c7e6f3fbbc1bf930bae567720335095f"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/linear/seed2028.npz",
+      "sha256": "7d2a5b44d3aada7012b21e15c86a1255a8822f94d909de1ad48133766a514121"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/linear/seed2026.npz",
+      "sha256": "001e8ba3d94056821c45c42062aabe6383e6b736e4f10848589b6c493240c31f"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/linear/seed2027.npz",
+      "sha256": "f319af7ca859a1665d6feed1ea51d12280b3c5483def2bb8ccd87fc3603bf905"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/linear/seed2028.npz",
+      "sha256": "115c54c43643b90210a613d6f9b86390c2f6d14620851d873f4da9f8807290ae"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/linear/seed2026.npz",
+      "sha256": "851936b3f089c2367012c74c089ff392cf75a98b27ef2d8fb84fb0a380dbaa04"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/linear/seed2027.npz",
+      "sha256": "fdc6fdeeaa1450cac2fbd23a02cb88fa5fe9e6e4b21b9ef46d52e4829f33d602"
+    },
+    {
+      "model": "baseline_linear",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/linear/seed2028.npz",
+      "sha256": "a5eaaf503d9f9e87ad0a49e7c232b136fba1538c3fac67844b765cfb4382b830"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/dlinear/seed2026.npz",
+      "sha256": "d9d95e438587d4300f4d8a28f9016e0317e701949494a4496c0579e5d92aae65"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/dlinear/seed2027.npz",
+      "sha256": "9b260f4e6f012c07be6afa9ef80653f17214a3a8743c53bdfc1280edc4e87828"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/dlinear/seed2028.npz",
+      "sha256": "b5370edd0dbe020303b3c166562b3afa5367085ef1eef3e63eb520acb46b56a4"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/dlinear/seed2026.npz",
+      "sha256": "95fc98b6c5ed747d52032005ab33d907f5038d9f691ee99f8162f757a5147664"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/dlinear/seed2027.npz",
+      "sha256": "cca59fd48a13c91ac52d8e1c478b1bb54cad3d0a01fe8e42e37f86e0de37a4d8"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/dlinear/seed2028.npz",
+      "sha256": "a8752b41d203cdfebdc42934b0001f2181d39f128bb9f377e2476874ea4fefb4"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/dlinear/seed2026.npz",
+      "sha256": "8f087f343fa9bea5bb186d3b39475bdaef7418bcaa97875af92ad78567cd2fac"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/dlinear/seed2027.npz",
+      "sha256": "a32560dfeaca248edc09e0a609319f08c5a14d83eb1481c647f9da0fe89e660a"
+    },
+    {
+      "model": "baseline_dlinear",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/dlinear/seed2028.npz",
+      "sha256": "604194e41c3e8f5656ea4c1f11c9acd284dc4783a5949082aabfcb28401c1b90"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/mlp/seed2026.npz",
+      "sha256": "f0a80e3ffea98a4dfdd5678bb79cfe5274fdc450acb2e8d7f6a473de319f029c"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/mlp/seed2027.npz",
+      "sha256": "99e5c0d025cd7ad90e1e4d1a391e9963124db3d899e50a631efbda52def07ed3"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/mlp/seed2028.npz",
+      "sha256": "4edb236fe4d8262e7fead28d85a64fc7b1e6ea49ba4ced91cdb038ea65475a84"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/mlp/seed2026.npz",
+      "sha256": "cca71b0679feb8053cc8f3caa0f5f74dd2dbd31ebf5c4075a17384d5d82d4f71"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/mlp/seed2027.npz",
+      "sha256": "5b2439d43c066c08d25991d7555274a686e0ff511ba65ab644b1c593ebd86c9c"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/mlp/seed2028.npz",
+      "sha256": "167e267770ff1d4928fc9e3a0778eb3ce22f48ef4f99b1c7a7d32b8eb02392d2"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/mlp/seed2026.npz",
+      "sha256": "a1127fad7c408916a4fc51efd316c2a3f7cd2ae5698abe993571425174b60b6b"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/mlp/seed2027.npz",
+      "sha256": "934f9e9d369069c3c7a14fcd448541cf8f7cd6ddc5340bc269b35a3895620332"
+    },
+    {
+      "model": "baseline_mlp",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/mlp/seed2028.npz",
+      "sha256": "9ffd237ae5a579327864d74f5f2314d3e472bb62baa906bc80abe0a14332e356"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/ddnn_jsu/seed2026.npz",
+      "sha256": "27aec67eb8e211db1b34e2dab45b3cda1ef2d2887cb0b2ed9f005c20e6f61e1a"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/ddnn_jsu/seed2027.npz",
+      "sha256": "a8d75242ee3a50a49523e278477ffbc695d7a4f68c0ce489a5399206b8dd6aa8"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/ddnn_jsu/seed2028.npz",
+      "sha256": "a88f85b9fe347d5afd7833e0c3d871e181f04547fe8a221e2d6c4dfbc7a39052"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/ddnn_jsu/seed2026.npz",
+      "sha256": "9817ecac69b6996fc03a786336de5880d13ac8b66c5e74c9de7ac5276556b8b4"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/ddnn_jsu/seed2027.npz",
+      "sha256": "adaa0fc10f7c9fab53f7598d4d02c37ab78ea66bb6f6ae30d17f4b8f86ca6c43"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/ddnn_jsu/seed2028.npz",
+      "sha256": "8723f2ca655611e8f840dcd3fcdf296ea0f56ce0c15061a965b4b290d34b6fd7"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/ddnn_jsu/seed2026.npz",
+      "sha256": "466fbd01a88f94e9e464d84de4ea873074da073b38961c0796b5f75e40862884"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/ddnn_jsu/seed2027.npz",
+      "sha256": "65ddc934e96b53339321c5ad93fbac9ea6a9012f298b2086eb0f043364ce7d65"
+    },
+    {
+      "model": "baseline_ddnn_jsu",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/ddnn_jsu/seed2028.npz",
+      "sha256": "76ae9fbd55c94ff1e5b2b132dfa06494ef7da724391fec4127af6a54335981cf"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "NSW1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/rolling_lear_cp/seed2026.npz",
+      "sha256": "c05194ffddf2cbd1d0018ecce34fd9c9199916f0d354259069c7d90fe1d1a172"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "NSW1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/rolling_lear_cp/seed2027.npz",
+      "sha256": "c05194ffddf2cbd1d0018ecce34fd9c9199916f0d354259069c7d90fe1d1a172"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "NSW1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/NSW1/rolling_lear_cp/seed2028.npz",
+      "sha256": "c05194ffddf2cbd1d0018ecce34fd9c9199916f0d354259069c7d90fe1d1a172"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "QLD1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/rolling_lear_cp/seed2026.npz",
+      "sha256": "7189c63ea4fc6d52bbebead17e8b4eaa63126301cfa1fa69819076d2eba2aa6d"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "QLD1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/rolling_lear_cp/seed2027.npz",
+      "sha256": "7189c63ea4fc6d52bbebead17e8b4eaa63126301cfa1fa69819076d2eba2aa6d"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "QLD1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/QLD1/rolling_lear_cp/seed2028.npz",
+      "sha256": "7189c63ea4fc6d52bbebead17e8b4eaa63126301cfa1fa69819076d2eba2aa6d"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "TAS1",
+      "seed": 2026,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/rolling_lear_cp/seed2026.npz",
+      "sha256": "e4415b4bc43468de14b9a3e450e36d931ba153b931e76838d90af8bb94d8f716"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "TAS1",
+      "seed": 2027,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/rolling_lear_cp/seed2027.npz",
+      "sha256": "e4415b4bc43468de14b9a3e450e36d931ba153b931e76838d90af8bb94d8f716"
+    },
+    {
+      "model": "rolling_lear_cp",
+      "region": "TAS1",
+      "seed": 2028,
+      "source": "fair_baselines_v1_ac3db99",
+      "path": "/root/workspace/Code/DualTimesField/outputs/fair_hpo_v3_test/TAS1/rolling_lear_cp/seed2028.npz",
+      "sha256": "e4415b4bc43468de14b9a3e450e36d931ba153b931e76838d90af8bb94d8f716"
+    }
+  ],
+  "output_sha256": {
+    "macro_per_seed.csv": "22b3aaa79684d87308afe19c56327c962b0f290d43bb3d246bc31c0297b4f917",
+    "main.csv": "d2c54791b8182d3413e85a1df31396bbda39eea5129125fe3a48330286b08b1c",
+    "per_seed.csv": "44d4cc610af364fa79b92525819b10877da24d998b4f177e5f81ae1d1a0c4c91",
+    "regional.csv": "23ec5f26088efcd027b47043493578fd92587cf7464c2ff2f3cde0e9eee05642"
+  }
+}
