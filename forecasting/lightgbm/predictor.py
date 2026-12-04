@@ -137,7 +137,7 @@ class FrozenLightGBMPredictor:
         for key in ('region', 'preprocessing_hash', 'protocol_id'):
             if split.metadata.get(key) != train_meta.get(key):
                 raise ValueError(f'Anchor prediction {key} mismatch')
-        if _scale(split) != (self.target_mean, self.target_std):
+        if _scale(split)[:2] != (self.target_mean, self.target_std):
             raise ValueError('Anchor prediction target scaler mismatch')
         if np.asarray(split.target_time_unix).shape != (len(split), self.horizon):
             raise ValueError('Anchor prediction horizon mismatch')
