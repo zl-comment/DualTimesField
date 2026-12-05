@@ -185,6 +185,7 @@ class TimelineMemmapCache:
         timeline_id: str,
         fold_bounds: Mapping[str, tuple[int, int]],
         warmup_bounds: Mapping[str, tuple[int, int]],
+        allow_test: bool = False,
     ) -> "TimelineMemmapCache":
         from forecasting.aligned_inputs import flatten_inputs, target_scaler_signature
 
@@ -203,7 +204,7 @@ class TimelineMemmapCache:
 
         x_parts, y_parts, a_parts, o_parts, t_parts = [], [], [], [], []
         for s in splits:
-            if s.metadata.get("split") == "test":
+            if not allow_test and s.metadata.get("split") == "test":
                 raise RuntimeError("Refusing to cache held-out test split during Route 1 dev")
             if target_scaler_signature(s.metadata)[:3] != (t_mean, t_std, t_kind):
                 raise ValueError("Splits must share identical target scaler")
