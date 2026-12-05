@@ -1,0 +1,76 @@
+{
+  "protocol_id": "drift-adaptation-test-v1",
+  "entries": [
+    {
+      "timestamp_utc": "2026-12-05T11:32:06Z",
+      "status": "started",
+      "protocol_id": "drift-adaptation-test-v1",
+      "out_dir": "outputs/drift_adaptation_eval_2023_2024",
+      "frozen_sha256": {
+        "route1": "229faea99763a535ff7e363440ad073b04356cfd5e5eb37f2f79369cb254b142",
+        "route2": "83d42da404c767cd03454c326dcb8918d8c0ecca0b9ba70b2e760998dc2fb411",
+        "route3": "7f4c1498b1bb02821bded41eff14b6202dd6bd34bf55ac493dd89573c923482e"
+      },
+      "git_commit": "97bb32279069945cd5f35a919b10a4f3d6cfaaa9",
+      "git_short_commit": "97bb322",
+      "git_dirty": false,
+      "entry_id": 1
+    },
+    {
+      "timestamp_utc": "2026-12-05T17:03:57Z",
+      "status": "completed",
+      "protocol_id": "drift-adaptation-test-v1",
+      "out_dir": "outputs/drift_adaptation_eval_2023_2024",
+      "report_path": "docs/research/drift_adaptation_test_result_20261205.md",
+      "elapsed_seconds": 19910.356393065304,
+      "headline_metrics": {
+        "DualTimesField_GlobalZ": {
+          "qs_mean": 27.14102721498544,
+          "qs_sd": 0.5132799907876453,
+          "mae_mean": 46.277627671173434,
+          "cov80": 0.7364802448701769,
+          "cov90": 0.8627089291791649
+        },
+        "DualTimesField_R3": {
+          "qs_mean": 26.11052204743434,
+          "qs_sd": 0.09645157989924072,
+          "mae_mean": 38.74603062321025,
+          "cov80": 0.8484746875178358,
+          "cov90": 0.9321044904844346
+        },
+        "DualTimesField_R3+LS-ACI": {
+          "qs_mean": 25.457914224327414,
+          "qs_sd": 0.031853734533269513,
+          "mae_mean": 38.47403410021422,
+          "cov80": 0.8197007506336312,
+          "cov90": 0.9140771814563265
+        },
+        "Route1_RollLGBM": {
+          "qs_mean": 23.01995203727785,
+          "qs_sd": 0.010984621034503714,
+          "mae_mean": 34.53664860878274,
+          "cov80": 0.6932495819831018,
+          "cov90": 0.8367134042323814
+        },
+        "Route1_RollLGBM+LS-ACI": {
+          "qs_mean": 23.01189267046406,
+          "qs_sd": 0.009356091666607128,
+          "mae_mean": 34.500960959266145,
+          "cov80": 0.7843978759879677,
+          "cov90": 0.8894757507921711
+        },
+        "Unified_Full+LS-ACI": {
+          "qs_mean": 23.191001798398478,
+          "qs_sd": 0.017316768251338613,
+          "mae_mean": 35.1537776990643,
+          "cov80": 0.8119626818188544,
+          "cov90": 0.9108973993113026
+        }
+      },
+      "git_commit": "97bb32279069945cd5f35a919b10a4f3d6cfaaa9",
+      "git_short_commit": "97bb322",
+      "git_dirty": false,
+      "entry_id": 2
+    }
+  ]
+}
