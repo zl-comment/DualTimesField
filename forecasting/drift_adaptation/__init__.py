@@ -9,6 +9,13 @@ from .online_calibrator import (
     calibrate_trajectory_r28,
     paired_block_bootstrap_ci,
 )
+from .robust_anchor_norm import (
+    LocalAnchorStats,
+    RobustAnchorTransform,
+    asinh_tail_compress,
+    extract_raw_predispatch_rrp,
+    fit_neural_route3,
+)
 from .rolling_gbdt import (
     KernelRunSpec,
     TimelineMemmapCache,
@@ -20,7 +27,10 @@ from .rolling_gbdt import (
 
 __all__ = [
     "KernelRunSpec",
+    "LocalAnchorStats",
+    "RobustAnchorTransform",
     "TimelineMemmapCache",
+    "asinh_tail_compress",
     "assert_no_test_split_path",
     "build_pre2023_timelines",
     "calibrate_trajectory_identity",
@@ -29,6 +39,8 @@ __all__ = [
     "calibrate_trajectory_r28",
     "compute_dual_window_weights",
     "create_spawn_pool",
+    "extract_raw_predispatch_rrp",
+    "fit_neural_route3",
     "paired_block_bootstrap_ci",
     "run_batched_kernel_specs",
     "run_causal_gbdt_trajectory",
