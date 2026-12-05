@@ -6,11 +6,13 @@ Supports --stage dry-run | stage1 | stage2 | all | render-only.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import copy
 import hashlib
 import json
 import multiprocessing as mp
 import os
+import queue
 import time
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -345,6 +347,9 @@ def _build_model_config(base_config: Mapping[str, Any], backbone: str, arch_para
 
 def _gpu_job_worker(job: dict[str, Any]) -> str:
     """Execute one independent training job on assigned GPU/CPU device and save atomic .npz."""
+    import torch
+
+    torch.set_num_threads(4)
     out_path = Path(job["out_path"])
     assert_no_test_split_path(out_path)
     if out_path.is_file():
@@ -400,25 +405,45 @@ def _run_jobs_multi_gpu(jobs: list[dict[str, Any]], devices: list[str]) -> None:
     print(f"[Runner] total_jobs={len(jobs)}, already_cached={len(jobs) - len(pending)}, to_run={len(pending)} across devices={devices}", flush=True)
     if not pending:
         return
+    # Schedule heavier backbones first (LPT) so lightweight jobs fill the tail without straggler idle GPUs
+    bb_Cost = {"full": 0, "timexer": 1, "patchtst": 2, "gatets_adapter": 3, "mlp": 4, "dlinear": 5, "linear": 6}
+    pending_sorted = sorted(pending, key=lambda j: (bb_Cost.get(str(j.get("backbone", "")), 3), str(j.get("job_id", ""))))
+
     if devices == ["cpu"] or len(devices) <= 1:
         dev = devices[0]
-        for idx, job in enumerate(pending, start=1):
+        t_run = time.monotonic()
+        for idx, job in enumerate(pending_sorted, start=1):
             job_d = dict(job, device=dev)
             msg = _gpu_job_worker(job_d)
-            print(f"[Job {idx}/{len(pending)}] {msg}", flush=True)
+            elapsed = time.monotonic() - t_run
+            print(f"[Job {idx}/{len(pending_sorted)}] {msg} | elapsed={elapsed:.1f}s", flush=True)
         return
 
     ctx = mp.get_context("spawn")
     pools = [(dev, ctx.Pool(processes=1)) for dev in devices]
-    async_handles = []
-    try:
-        for idx, job in enumerate(pending):
-            dev, pool = pools[idx % len(pools)]
+    slot_q: queue.Queue[tuple[str, Any]] = queue.Queue()
+    for slot in pools:
+        slot_q.put(slot)
+
+    def _dispatch_one(job: dict[str, Any]) -> str:
+        dev, pool = slot_q.get()
+        try:
             job_d = dict(job, device=dev)
-            async_handles.append(pool.apply_async(_gpu_job_worker, (job_d,)))
-        for idx, h in enumerate(async_handles, start=1):
-            msg = h.get()
-            print(f"[Job {idx}/{len(pending)}] {msg}", flush=True)
+            return pool.apply(_gpu_job_worker, (job_d,))
+        finally:
+            slot_q.put((dev, pool))
+
+    t_run = time.monotonic()
+    total = len(pending_sorted)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(pools)) as ex:
+            futs = [ex.submit(_dispatch_one, job) for job in pending_sorted]
+            for done_idx, fut in enumerate(concurrent.futures.as_completed(futs), start=1):
+                msg = fut.result()
+                elapsed = time.monotonic() - t_run
+                rate = elapsed / done_idx
+                eta_m = (rate * (total - done_idx)) / 60.0
+                print(f"[Job {done_idx}/{total}] {msg} | wall={elapsed:.1f}s eta={eta_m:.1f}m", flush=True)
     finally:
         for _, pool in pools:
             pool.close()
@@ -581,8 +606,8 @@ def _render_markdown(results: dict[str, Any]) -> str:
         for cid, boot in results["bootstrap_comparisons"].items():
             q, ma = boot["qs_diff"], boot["mae_diff"]
             lines.append(
-                f"| `{boot['fold']}` | `{cid}` | {q['mean']:+.4f} [{q['ci_low']:+.4f}, {q['ci_high']:+.4f}] | "
-                f"{ma['mean']:+.4f} [{ma['ci_low']:+.4f}, {ma['ci_high']:+.4f}] |"
+                f"| `{boot['fold']}` | `{cid}` | {q['mean_diff']:+.4f} [{q['ci_low']:+.4f}, {q['ci_high']:+.4f}] | "
+                f"{ma['mean_diff']:+.4f} [{ma['ci_low']:+.4f}, {ma['ci_high']:+.4f}] |"
             )
 
     lines += ["", "## 门槛汇总"]
