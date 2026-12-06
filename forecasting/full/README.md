@@ -1,13 +1,7 @@
-# full
+# full (External Dual-Field Neural Backbone)
 
-实现类型：**本地实现**。
+实现类型：**外部神经场架构适配**（Zhang et al., ICML 2026, `https://github.com/WisdomTogether/DualTimesField`）。
 
-来源：[https://github.com/zl-comment/DualTimesField](https://github.com/zl-comment/DualTimesField)。
-
-本项目原始 Full；底层双场算子仍位于 src/dualfield/core.py。保留原训练目标与结构。
+说明：将外部连续时间趋势场（CTF）+ 离散事件场（DGF）表示架构适配至统一 72h→24h 电价概率预测接口（底层算子位于 `src/dualfield/core.py`），与 `dlinear`、`patchtst` 共同作为异构神经预测底座，用于验证本文路线 3（`RobustAnchorNorm`）与三路线融合框架的跨架构通用性。
 
 配置：[configs/full/aligned.yaml](../../configs/full/aligned.yaml)。实验模型 ID：`full`。
-
-代码入口：[model.py](model.py)。共享数据、训练调度和评分仍由 `forecasting/aligned_*.py` 提供。目录整理不改变输入、损失、模型参数、选择规则或评分定义。
-
-`loss.py` 保存原始 Full 损失。Full V2 已移除；此处保留的是已完成基线实验中的原始 Full。

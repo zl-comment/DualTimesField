@@ -57,7 +57,7 @@ PYTHONPATH=. .venv/bin/python scripts/run_route3_dev_validation.py \
   ```bash
   GPUS="0 1 2 7" ./scripts/run_route3_dev.sh dlinear patchtst
   ```
-- **完整全量（含本文连续时间双场模型 `full / DualTimesField`，4 卡并行约 40–70 分钟）**：
+- **完整全量（含三类外部神经底座 `dlinear` / `patchtst` / `full`，并行约 40–70 分钟）**：
   ```bash
   GPUS="0 1 2 7" ./scripts/run_route3_dev.sh dlinear patchtst full
   ```

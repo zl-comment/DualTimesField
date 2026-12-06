@@ -1,33 +1,17 @@
-# 当前主表基线的论文与引用
+# 对比基线与外部神经底座引用索引
 
-覆盖当前主表的 15 个静态基线及 4 个基础模型。每个 `model.py` 开头提供论文链接与普通参考文献格式；对应目录的 `CITATIONS.bib` 提供可复制 BibTeX，`source.json` 记录用途、核对日期和证据页面。
+本文件汇总仓库内 `fair-baselines-v1` 10 个对比基线模型及外部神经底座的原始文献与对应子目录 `CITATIONS.bib` / `source.json`：
 
-组合基线分别引用骨干、校准方法及直接参考的软件；相关比较论文单独标注。Linear 与 MLP 为本地通用对照，其背景文献不视为本地完整模型的原论文。
-
-| 主表模型 ID | 代码内引用 | BibTeX | 引用内容 |
+| 模型标识 | 代码入口 | BibTeX | 文献说明 |
 |---|---|---|---|
-| `lightgbm` | [lightgbm/model.py](lightgbm/model.py) | [CITATIONS.bib](lightgbm/CITATIONS.bib) | LightGBM 原论文 |
-| `lightgbm_cp` | [lightgbm_cp/model.py](lightgbm_cp/model.py) | [CITATIONS.bib](lightgbm_cp/CITATIONS.bib) | LightGBM 基座原论文；分割共形预测的方法背景；绝对残差 CP 公式的软件来源；相关电价比较论文（J34），非完整复现 |
-| `xgboost` | [xgboost/model.py](xgboost/model.py) | [CITATIONS.bib](xgboost/CITATIONS.bib) | XGBoost 原论文 |
-| `xgboost_cp` | [xgboost_cp/model.py](xgboost_cp/model.py) | [CITATIONS.bib](xgboost_cp/CITATIONS.bib) | XGBoost 基座原论文；分割共形预测的方法背景；绝对残差 CP 公式的软件来源；相关电价比较论文（J34），非完整复现 |
-| `lightgbm_qra` | [lightgbm_qra/model.py](lightgbm_qra/model.py) | [CITATIONS.bib](lightgbm_qra/CITATIONS.bib) | LightGBM 基座原论文；QRA 原论文；相关电价比较论文（J34），非完整复现 |
-| `patchtst` | [patchtst/model.py](patchtst/model.py) | [CITATIONS.bib](patchtst/CITATIONS.bib) | PatchTST 原论文；RevIN 组件原论文 |
-| `gatets_adapter` | [gatets/model.py](gatets/model.py) | [CITATIONS.bib](gatets/CITATIONS.bib) | GateTS 原论文 |
-| `timexer` | [timexer/model.py](timexer/model.py) | [CITATIONS.bib](timexer/CITATIONS.bib) | TimeXer 原论文 |
-| `linear` | [linear/model.py](linear/model.py) | [CITATIONS.bib](linear/CITATIONS.bib) | Linear/DLinear 对照设计的相关论文 |
-| `dlinear` | [dlinear/model.py](dlinear/model.py) | [CITATIONS.bib](dlinear/CITATIONS.bib) | DLinear 原论文 |
-| `mlp` | [mlp/model.py](mlp/model.py) | [CITATIONS.bib](mlp/CITATIONS.bib) | 前馈网络反向传播的经典背景文献 |
-| `pricefm` | [pricefm/model.py](pricefm/model.py) | [CITATIONS.bib](pricefm/CITATIONS.bib) | PriceFM 原始工作（预印本） |
-| `ddnn_jsu` | [ddnn_jsu/model.py](ddnn_jsu/model.py) | [CITATIONS.bib](ddnn_jsu/CITATIONS.bib) | 电价 DDNN/Johnson SU 原论文；J34 比较论文及本地网络形态参考 |
-| `lasso_arx72_cp` | [lasso/model.py](lasso/model.py) | [CITATIONS.bib](lasso/CITATIONS.bib) | Lasso 原论文；分割共形预测的方法背景；绝对残差 CP 公式的软件来源 |
-| `nhits_qra` | [nhits_qra/model.py](nhits_qra/model.py) | [CITATIONS.bib](nhits_qra/CITATIONS.bib) | NHITS 骨干原论文；MC-dropout 方法论文；QRA 原论文；NHITS+QRA 电价比较论文（P08）；相关校准讨论（P16） |
-| `tabpfn_v3` | [tabpfn_v3/model.py](tabpfn_v3/model.py) | [CITATIONS.bib](tabpfn_v3/CITATIONS.bib) | 基础模型论文、权重版本和本地适配范围见该目录 source.json |
-| `chronos2_zeroshot` | [chronos2_zeroshot/model.py](chronos2_zeroshot/model.py) | [CITATIONS.bib](chronos2_zeroshot/CITATIONS.bib) | 基础模型论文、权重版本和本地适配范围见该目录 source.json |
-| `moirai2_zeroshot` | [moirai2_zeroshot/model.py](moirai2_zeroshot/model.py) | [CITATIONS.bib](moirai2_zeroshot/CITATIONS.bib) | 基础模型论文、权重版本和本地适配范围见该目录 source.json |
-| `timesfm25_xreg` | [timesfm25_xreg/model.py](timesfm25_xreg/model.py) | [CITATIONS.bib](timesfm25_xreg/CITATIONS.bib) | 基础模型论文、权重版本和本地适配范围见该目录 source.json |
-
-合并后的文献库：[paper/manuscript/references.bib](../paper/manuscript/references.bib)。静态基线引用复用该文献库的同名条目；四个基础模型的版本引用以各自目录 BibTeX 为准，避免重复导入；正文是否引用某篇论文仍由对应的 LaTeX `\cite{...}` 决定。
-
-核对规则：优先采用正式期刊/会议出版页；预印本使用 arXiv 记录。TimeXer 使用正式会议页的九位作者；RevIN 使用作者项目页所列 ICLR 2022；QRA 使用正式卷期年份 2015。PriceFM 的首次提交年份与代码固定版本分别记录。
-
-引用索引随当前主表更新；模型的原始预测、训练预算和历史实验档案保持不变。
+| `lightgbm` | [lightgbm/model.py](lightgbm/model.py) | [CITATIONS.bib](lightgbm/CITATIONS.bib) | Ke et al. (NeurIPS 2017) LightGBM 原论文 |
+| `xgboost` | [xgboost/model.py](xgboost/model.py) | [CITATIONS.bib](xgboost/CITATIONS.bib) | Chen & Guestrin (KDD 2016) XGBoost 原论文 |
+| `dlinear` | [dlinear/model.py](dlinear/model.py) | [CITATIONS.bib](dlinear/CITATIONS.bib) | Zeng et al. (AAAI 2023) DLinear 原论文 |
+| `patchtst` | [patchtst/model.py](patchtst/model.py) | [CITATIONS.bib](patchtst/CITATIONS.bib) | Nie et al. (ICLR 2023) PatchTST 原论文；Kim et al. (ICLR 2022) RevIN |
+| `timexer` | [timexer/model.py](timexer/model.py) | [CITATIONS.bib](timexer/CITATIONS.bib) | Wang et al. (NeurIPS 2024) TimeXer 原论文 |
+| `gatets_adapter` | [gatets/model.py](gatets/model.py) | [CITATIONS.bib](gatets/CITATIONS.bib) | GateTS 原论文及官方核心模块适配 |
+| `ddnn_jsu` | [ddnn_jsu/model.py](ddnn_jsu/model.py) | [CITATIONS.bib](ddnn_jsu/CITATIONS.bib) | Marcjasz et al. (2023) 分布神经网络 DDNN-JSU 电价概率预测论文 |
+| `rolling_lear_cp` / `lasso` | [lear/rolling.py](lear/rolling.py) | [CITATIONS.bib](lear/CITATIONS.bib) | Lago et al. (Applied Energy 2021) LEAR 电价预测基准与滚动共形预测 |
+| `linear` | [linear/model.py](linear/model.py) | [CITATIONS.bib](linear/CITATIONS.bib) | 线性分位回归对照基线 |
+| `mlp` | [mlp/model.py](mlp/model.py) | [CITATIONS.bib](mlp/CITATIONS.bib) | 多层感知机分位回归对照基线 |
+| `full` (`DualTimesField`) | [full/model.py](full/model.py) | — | Zhang et al. (ICML 2026) 外部连续时间趋势与事件神经场底座（用于路线 3 跨架构通用性验证） |

@@ -32,26 +32,24 @@
 
 ### Tier 1：纯静态模型组（Zero Post-2021 Weight/Residual Update，与 9 个 `fair-baselines-v1` HPO 基线 100% 同信息量）
 - 训练边界：`train [2015-01-01, 2022-01-01)`；早停边界：`selection_full [2022-01-01, 2022-07-01)`（与 `fair_eval_test.py` 完全一致，**不将 2022 并入训练**）；`RobustAnchorTransform` 分位阈值严格仅在 `train` 上拟合。
-1. `DualTimesField_GlobalZ`（`full` 原始静态全局 Z-score 对照）
-2. **`DualTimesField_R3`**（`full + anchor70_t6`，**仅路线 3，本文纯静态主模型**）
-3. `PatchTST_R3`（`patchtst + anchor70_t6`，跨底座通用性验证）
-4. `DLinear_R3`（`dlinear + anchor35_t4`，跨底座通用性验证）
+1. `DualTimesField_GlobalZ`（外部神经场底座 `full` 原始静态全局 Z-score 对照）
+2. **`DualTimesField_R3`**（`full + anchor70_t6`，仅路线 3，验证路线 3 在连续神经场底座上的增益）
+3. **`PatchTST_R3`**（`patchtst + anchor70_t6`，仅路线 3，验证路线 3 在分块 Transformer 上的增益）
+4. **`DLinear_R3`**（`dlinear + anchor35_t4`，仅路线 3，验证路线 3 在线性分解底座上的增益）
 
 ### Tier 2：静态底座 + 推理期 24h 因果在线共形校准组（Post-hoc Online Conformal Recalibration，底座不重训）
 - 统一因果预热契约：所有模型均以各自的 `calibration (2022H2, 4,393 起点)` 真实样本外预测拼接 `test (2023–2024, 17,521 起点)` 组成 `21,914` 起点流输入 `calibrate_trajectory_ls_aci`（严格 `origin_unix[j] + 86400 <= origin_unix[t]`），截取后 `17,521` 个测试起点评分。
-5. `DualTimesField_GlobalZ+LS-ACI`（**仅路线 2** 作用在原始双场模型上）
-6. **`DualTimesField_R3+LS-ACI`**（**路线 3 + 路线 2 组合**，本文纯神经完整形态）
-7. `PatchTST_R3+LS-ACI` & `DLinear_R3+LS-ACI`（外部神经底座叠加路线 3 + 路线 2）
-8. **外部公平基线同装 `LS-ACI` 对照组**（读取 `outputs/fair_hpo_v3/<R>/<M>/topk_2022h2` 对应冻结 trial 的 `2022H2` 预测 + `outputs/fair_hpo_v3_test/<R>/<M>` 测试预测，零训练开销同口径套用冻结 `LS-ACI`）：
+5. `DualTimesField_GlobalZ+LS-ACI`（仅路线 2 作用在外部 `full` 底座上）
+6. **`DualTimesField_R3+LS-ACI`、`PatchTST_R3+LS-ACI`、`DLinear_R3+LS-ACI`**（**路线 3 + 路线 2 组合**，跨三类异构神经底座）
+7. **外部公平基线同装 `LS-ACI` 对照组**（读取 `outputs/fair_hpo_v3/<R>/<M>/topk_2022h2` 对应冻结 trial 的 `2022H2` 预测 + `outputs/fair_hpo_v3_test/<R>/<M>` 测试预测，零训练开销同口径套用冻结 `LS-ACI`）：
    - `FairHPO_LightGBM+LS-ACI`、`FairHPO_XGBoost+LS-ACI`、`FairHPO_DLinear+LS-ACI`、`FairHPO_PatchTST+LS-ACI`、`FairHPO_TimeXer+LS-ACI`
 
 ### Tier 3：周期因果滚动重拟合 + 在线共形校准组（Periodic Causal Rolling Refit，同口径对标 `rolling_lear_cp`）
 - 滚动边界：在拼接时间线 `[train, selection, calibration, test]` 上自 `calibration` 起点（`2022-07-01`）起每 `42` 天滚动重拟合（Block-0 轮次选择严格仅使用 `2022-07-01` 前因果历史，绝不接触 `2022H2` 或 `2023–2024` 标签；每个滚动块严格满足 `target_time_unix[:, -1] <= block_origin - 86400`）。
-9. `Route1_RollLGBM`（**仅路线 1**：`roll42_balanced` 未校准输出）
-10. **`Route1_RollLGBM+LS-ACI`**（**路线 1 + 路线 2 组合**：`roll42_balanced + LS-ACI`）
-11. `Unified_Full_NoACI`（**路线 1 + 路线 3 组合**，无路线 2：`0.5 * roll42_balanced + 0.5 * DualTimesField_R3`）
-12. **`Unified_Full+LS-ACI`**（**路线 1 + 路线 3 + 路线 2 全组合**，本文旗舰统一系统）
-13. 附跨底座融合对照：`Unified_PatchTST+LS-ACI`、`Unified_DLinear+LS-ACI`
+8. `Route1_RollLGBM`（**仅路线 1**：`roll42_balanced` 未校准输出）
+9. **`Route1_RollLGBM+LS-ACI`**（**路线 1 + 路线 2 组合**：`roll42_balanced + LS-ACI`）
+10. `Unified_Full_NoACI`（**路线 1 + 路线 3 组合**，无路线 2：`0.5 * roll42_balanced + 0.5 * DualTimesField_R3`）
+11. **`Unified_DLinear+LS-ACI`、`Unified_Full+LS-ACI`、`Unified_PatchTST+LS-ACI`**（**路线 1 + 路线 3 + 路线 2 三路线全组合**，跨三类异构神经底座融合验证）
 
 ---
 

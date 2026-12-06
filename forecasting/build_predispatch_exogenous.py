@@ -104,7 +104,7 @@ def _download_one(year: int, month: int, table: str, cache_dir: Path, proxy: str
         try:
             url = _archive_url(year, month, table, proxy)
             offset = part.stat().st_size if part.exists() else 0
-            headers = {"User-Agent": "DualTimesField/1.0"}
+            headers = {"User-Agent": "epf-drift-adaptation/1.0"}
             if offset:
                 headers["Range"] = f"bytes={offset}-"
             with opener.open(urllib.request.Request(url, headers=headers), timeout=600) as response:

@@ -84,7 +84,7 @@ def _discover_archive(
 def _download(url: str, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": "DualTimesField/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "epf-drift-adaptation/1.0"})
     with urllib.request.urlopen(request, timeout=180) as response, temporary.open("wb") as output:
         shutil.copyfileobj(response, output, length=1024 * 1024)
     temporary.replace(destination)

@@ -1,36 +1,25 @@
-# 电价概率预测与三路线抗漂移自适应体系（`forecasting/`）
+# 电价概率预测：三层正交抗漂移框架与公平基线库（`forecasting/`）
 
-本目录仅保留主路线代码（**`DualTimesField` + 路线 1 / 2 / 3 抗漂移消融与融合**）及严格对齐的 `fair-baselines-v1` 10 模型基准核心组件，所有早期探索性模块与历史实验日志均已移除（历史快照保留于 Git 标签 `archive/legacy-v5-agent-and-fair-baselines`）。
+本目录包含本文提出的三路线正交抗漂移自适应预测模块（`forecasting/drift_adaptation/`）以及统一数据对齐下的 `fair-baselines-v1` 对比基线与外部验证底座。
 
-## 1. 核心抗漂移自适应模块（`forecasting/drift_adaptation/`）
+## 1. 本文核心创新模块（`forecasting/drift_adaptation/`）
 
-- `rolling_gbdt.py` / `_lgbm_worker.py`：**路线 1（训练期时序适应）**——双时间尺度指数混合加权 + 42 天严格因果滚动重拟合 LightGBM（`roll42_balanced`）。
-- `online_calibrator.py`：**路线 2（推理期在线校准）**——严格 24 小时成熟滞后（`t - 24h`）的非对称位置–尺度在线共形校准（`LS-ACI` / `LS-CQR` / `R28`）及 7 天成对块自助法置信区间。
-- `robust_anchor_norm.py`：**路线 3（表征层抗尖峰局部锚定）**——72 小时滚动中位数与截断四分位距局部归一化 `RobustAnchorTransform`、因果 `predispatch_rrp` 预调度电价锚定及 `asinh_tail_compress` 平滑尾部压缩，统一适配 `full`（`DualTimesField`）、`patchtst`、`dlinear` 等神经底座。
+- `rolling_gbdt.py` / `_lgbm_worker.py`：**路线 1（参数层自适应）**——双时间尺度指数加权（730 天长窗 + 底权 `0.05` 防尖峰爆炸 + 快慢双核衰减）配合严格 `t - 24h` 因果边界的 42 天周期滚动 LightGBM。
+- `online_calibrator.py`：**路线 2（推理层在线校准）**——严格 24 小时成熟滞后的非对称位置–尺度在线共形推断（`LS-ACI` / `LS-CQR` / `R28`）及 7 天日历同步块自助法统计检验。
+- `robust_anchor_norm.py`：**路线 3（表征层即插即用局部锚定）**——72h 滚动中位数与截断四分位距尺度归一化 `RobustAnchorTransform`、因果 `predispatch_rrp` 预调度电价融合锚定及 `asinh_tail_compress` 平滑尾部压缩，跨架构兼容 `dlinear`、`patchtst`、`full` 等异构神经底座。
 
-## 2. 主模型与 `fair-baselines-v1` 10 大公平对比基线
+## 2. 对比基线与外部验证底座
 
-| 子包 | 模型标识 | 角色 |
+| 子包 | 模型标识 | 角色说明 |
 |---|---|---|
-| `full/` (`no_fields/`) | `full` (`DualTimesField`) | 本文连续时间趋势（CTF）+ 离散事件场（DGF）主模型及去场消融 |
-| `dlinear/` | `dlinear` | 静态 HPO 神经基线 & 路线 3 跨底座验证 |
-| `patchtst/` | `patchtst` | 静态 HPO 神经基线 & 路线 3 跨底座验证 |
-| `timexer/` | `timexer` | 静态 HPO 神经基线 |
-| `gatets/` | `gatets_adapter` | 静态 HPO 神经基线 |
-| `mlp/` | `mlp` | 静态 HPO 神经基线 |
-| `linear/` | `linear` | 静态 HPO 线性神经基线 |
-| `ddnn_jsu/` | `ddnn_jsu` | 静态 HPO 分布参数化神经基线（Johnson SU） |
-| `lightgbm/` | `lightgbm` | 静态 HPO 树基线 & 路线 1 冻结树结构基座 |
-| `xgboost/` | `xgboost` | 静态 HPO 树基线 |
-| `lear/` (`lasso/`) | `rolling_lear_cp` | 周期滚动再校准线性 + 共形区间基线 |
-
-## 3. 实验与正式评估入口（`scripts/`）
-
-- **开发集验证（严格仅限 2023 年前）**：
-  - 路线 1：`PYTHONPATH=. .venv/bin/python scripts/run_route1_dev_validation.py`
-  - 路线 2：`PYTHONPATH=. .venv/bin/python scripts/run_route2_dev_validation.py`
-  - 路线 3 与三路线融合：`PYTHONPATH=. .venv/bin/python scripts/run_route3_dev_validation.py`
-- **正式测试集一次性受控评估（`2023–2024`）**：
-  - `PYTHONPATH=. .venv/bin/python scripts/run_drift_adaptation_test_eval.py --dry-run`
-- **单元测试**：
-  - `PYTHONPATH=. .venv/bin/python -m pytest -q`
+| `lightgbm/` | `lightgbm` | `fair-baselines-v1` 静态树基线 & 路线 1 冻结树结构基座 |
+| `xgboost/` | `xgboost` | `fair-baselines-v1` 静态树基线 |
+| `dlinear/` | `dlinear` | `fair-baselines-v1` 静态分解神经基线 & 路线 3 跨架构验证底座 |
+| `patchtst/` | `patchtst` | `fair-baselines-v1` 静态 Transformer 基线 & 路线 3 跨架构验证底座 |
+| `timexer/` | `timexer` | `fair-baselines-v1` 外生增强 Transformer 静态基线 |
+| `gatets/` | `gatets_adapter` | `fair-baselines-v1` 门控时序静态基线 |
+| `mlp/` | `mlp` | `fair-baselines-v1` 多层感知机静态基线 |
+| `linear/` | `linear` | `fair-baselines-v1` 线性分位静态基线 |
+| `ddnn_jsu/` | `ddnn_jsu` | `fair-baselines-v1` 分布参数化电价概率基线（Johnson SU） |
+| `lear/` (`lasso/`) | `rolling_lear_cp` | `fair-baselines-v1` 周期滚动再校准线性 + 共形区间基线 |
+| `full/` (`no_fields/`) | `full` (`DualTimesField`) | 外部连续时间神经场预测底座（Zhang et al., 2026），用于验证路线 3 与融合框架在神经场架构上的通用性 |

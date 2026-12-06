@@ -668,6 +668,23 @@ def render_test_markdown_report(results: Mapping[str, Any]) -> str:
     ]
     methods: Mapping[str, Any] = results["methods"]
 
+    role_overrides = {
+        "DualTimesField_GlobalZ": "外部神经场底座对照 (`full, GlobalZ`)",
+        "DualTimesField_GlobalZ+LS-ACI": "外部神经场底座 + 路线 2 (`GlobalZ + LS-ACI`)",
+        "DualTimesField_R3": "**仅路线 3（`full + anchor70_t6`）**",
+        "DualTimesField_R3+LS-ACI": "**路线 3+2（`full + R3 + LS-ACI`）**",
+        "PatchTST_R3": "**仅路线 3（`PatchTST + anchor70_t6`）**",
+        "PatchTST_R3+LS-ACI": "**路线 3+2（`PatchTST + R3 + LS-ACI`）**",
+        "DLinear_R3": "**仅路线 3（`DLinear + anchor35_t4`）**",
+        "DLinear_R3+LS-ACI": "**路线 3+2（`DLinear + R3 + LS-ACI`）**",
+        "Route1_RollLGBM": "**仅路线 1（`roll42_balanced` 因果滚动树）**",
+        "Route1_RollLGBM+LS-ACI": "**路线 1+2（`roll42_balanced + LS-ACI`）**",
+        "Unified_Full_NoACI": "路线 1+3（`R1 + full_R3`，无路线 2 消融）",
+        "Unified_Full+LS-ACI": "**路线 1+3+2 全组合（`R1 + full_R3 + LS-ACI`）**",
+        "Unified_DLinear+LS-ACI": "**路线 1+3+2 全组合（`R1 + DLinear_R3 + LS-ACI`）**",
+        "Unified_PatchTST+LS-ACI": "**路线 1+3+2 全组合（`R1 + PatchTST_R3 + LS-ACI`）**",
+    }
+
     for tier_prefix, heading in tier_titles:
         tier_rows = [m for m in methods.values() if str(m["tier"]).startswith(tier_prefix)]
         tier_rows.sort(key=lambda x: float(x["macro_mean"]["qs"]))
@@ -679,15 +696,22 @@ def render_test_markdown_report(results: Mapping[str, Any]) -> str:
         for rk, row in enumerate(tier_rows, start=1):
             mm, sd, br = row["macro_mean"], row["macro_sd"], row["by_region"]
             reg_str = " / ".join(f"{br[r]['qs']:.2f}" for r in results["regions"])
+            role_txt = role_overrides.get(row["method_id"], row["role"])
             lines.append(
-                f"| {rk} | `{row['method_id']}` | {row['role']} | "
+                f"| {rk} | `{row['method_id']}` | {role_txt} | "
                 f"**{mm['qs']:.2f}** ± {sd['qs']:.2f} | {mm['mae']:.2f} ± {sd['mae']:.2f} | "
                 f"{mm['rmse_pooled']:.1f} | {mm['cov80']*100:.1f}% / {mm['cov90']*100:.1f}% | {reg_str} |"
             )
         lines.append("")
 
-    # Section 2: Clean Orthogonal Ablation Table for DualTimesField + Route 1/2/3
+    # Section 2: Clean Orthogonal Ablation Table across Route 1 / 2 / 3 & Neural Backbones
     ablation_order = [
+        "FairHPO-Static-DLinear",
+        "DLinear_R3",
+        "DLinear_R3+LS-ACI",
+        "FairHPO-Static-PatchTST",
+        "PatchTST_R3",
+        "PatchTST_R3+LS-ACI",
         "DualTimesField_GlobalZ",
         "DualTimesField_GlobalZ+LS-ACI",
         "DualTimesField_R3",
@@ -697,16 +721,24 @@ def render_test_markdown_report(results: Mapping[str, Any]) -> str:
         "Route1_RollLGBM",
         "Route1_RollLGBM+LS-ACI",
         "Unified_Full_NoACI",
+        "Unified_DLinear+LS-ACI",
         "Unified_Full+LS-ACI",
+        "Unified_PatchTST+LS-ACI",
     ]
     lines += [
         "---",
         "",
-        "## 2. 路线 1 / 2 / 3 分开与组合正交消融表（`DualTimesField` 核心证据链）",
-        "| 消融层级 | 路线 1 (滚动树) | 路线 3 (局部锚定双场) | 路线 2 (`LS-ACI`) | 宏 QS ± SD | 宏 MAE ± SD | 80% / 90% 覆盖率 | W80 / W90 | 超上限格数 (`>$16,600`) |",
+        "## 2. 路线 1 / 2 / 3 分开与组合正交消融表（跨三类异构神经底座与滚动树）",
+        "| 消融层级 | 路线 1 (滚动树) | 路线 3 (`RobustAnchorNorm`) | 路线 2 (`LS-ACI`) | 宏 QS ± SD | 宏 MAE ± SD | 80% / 90% 覆盖率 | W80 / W90 | 超上限格数 (`>$16,600`) |",
         "|---|:---:|:---:|:---:|---:|---:|---:|---:|---:|",
     ]
     flags_map = {
+        "FairHPO-Static-DLinear": ("—", "— (GlobalZ)", "—"),
+        "DLinear_R3": ("—", "✓ (`anchor35_t4`)", "—"),
+        "DLinear_R3+LS-ACI": ("—", "✓ (`anchor35_t4`)", "✓"),
+        "FairHPO-Static-PatchTST": ("—", "— (GlobalZ)", "—"),
+        "PatchTST_R3": ("—", "✓ (`anchor70_t6`)", "—"),
+        "PatchTST_R3+LS-ACI": ("—", "✓ (`anchor70_t6`)", "✓"),
         "DualTimesField_GlobalZ": ("—", "— (GlobalZ)", "—"),
         "DualTimesField_GlobalZ+LS-ACI": ("—", "— (GlobalZ)", "✓"),
         "DualTimesField_R3": ("—", "✓ (`anchor70_t6`)", "—"),
@@ -715,8 +747,10 @@ def render_test_markdown_report(results: Mapping[str, Any]) -> str:
         "FairHPO-Static-LGBM+LS-ACI": ("— (静态树)", "—", "✓"),
         "Route1_RollLGBM": ("✓ (`roll42_balanced`)", "—", "—"),
         "Route1_RollLGBM+LS-ACI": ("✓ (`roll42_balanced`)", "—", "✓"),
-        "Unified_Full_NoACI": ("✓ (`w=0.50`)", "✓ (`w=0.50`)", "—"),
-        "Unified_Full+LS-ACI": ("✓ (`w=0.50`)", "✓ (`w=0.50`)", "✓"),
+        "Unified_Full_NoACI": ("✓ (`w=0.50`)", "✓ (`full_R3`)", "—"),
+        "Unified_DLinear+LS-ACI": ("✓ (`w=0.50`)", "✓ (`DLinear_R3`)", "✓"),
+        "Unified_Full+LS-ACI": ("✓ (`w=0.50`)", "✓ (`full_R3`)", "✓"),
+        "Unified_PatchTST+LS-ACI": ("✓ (`w=0.50`)", "✓ (`PatchTST_R3`)", "✓"),
     }
     for mid in ablation_order:
         if mid not in methods:
@@ -755,12 +789,14 @@ def render_test_markdown_report(results: Mapping[str, Any]) -> str:
         "FairHPO-Static-PatchTST",
         "FairHPO-Static-TimeXer",
         "Rolling-LEAR+CP",
-        "DualTimesField_GlobalZ",
-        "DualTimesField_R3",
-        "FairHPO-Static-LGBM+LS-ACI",
+        "DLinear_R3+LS-ACI",
+        "PatchTST_R3+LS-ACI",
         "DualTimesField_R3+LS-ACI",
+        "FairHPO-Static-LGBM+LS-ACI",
         "Route1_RollLGBM+LS-ACI",
+        "Unified_DLinear+LS-ACI",
         "Unified_Full+LS-ACI",
+        "Unified_PatchTST+LS-ACI",
     ]
     lines += [
         "",
@@ -1143,10 +1179,10 @@ def main() -> None:
 
                 # Tier 1 Static Neural & Tier 2 Static Neural + LS-ACI
                 neural_meta = [
-                    ("DualTimesField_GlobalZ", "静态本文双场 (`GlobalZ`)", "DualTimesField_GlobalZ+LS-ACI", "仅路线 2（`GlobalZ + LS-ACI`）"),
-                    ("DualTimesField_R3", "**仅路线 3（本文纯静态 `anchor70_t6`）**", "DualTimesField_R3+LS-ACI", "**路线 3+2（本文纯神经完整版）**"),
-                    ("PatchTST_R3", "仅路线 3（`PatchTST + anchor70_t6`）", "PatchTST_R3+LS-ACI", "路线 3+2（`PatchTST + R3 + LS-ACI`）"),
-                    ("DLinear_R3", "仅路线 3（`DLinear + anchor35_t4`）", "DLinear_R3+LS-ACI", "路线 3+2（`DLinear + R3 + LS-ACI`）"),
+                    ("DualTimesField_GlobalZ", "外部神经场底座对照 (`full, GlobalZ`)", "DualTimesField_GlobalZ+LS-ACI", "外部神经场底座 + 路线 2 (`GlobalZ + LS-ACI`)"),
+                    ("DualTimesField_R3", "**仅路线 3（`full + anchor70_t6`）**", "DualTimesField_R3+LS-ACI", "**路线 3+2（`full + R3 + LS-ACI`）**"),
+                    ("PatchTST_R3", "**仅路线 3（`PatchTST + anchor70_t6`）**", "PatchTST_R3+LS-ACI", "**路线 3+2（`PatchTST + R3 + LS-ACI`）**"),
+                    ("DLinear_R3", "**仅路线 3（`DLinear + anchor35_t4`）**", "DLinear_R3+LS-ACI", "**路线 3+2（`DLinear + R3 + LS-ACI`）**"),
                 ]
                 for base_id, base_role, aci_id, aci_role in neural_meta:
                     d_cur = nd[base_id]
@@ -1223,7 +1259,7 @@ def main() -> None:
                 _register_and_score(
                     "Unified_Full+LS-ACI",
                     "Tier3_Rolling_Ours",
-                    "**路线 1+3+2 全组合（本文旗舰 `DualTimesField` 统一系统）**",
+                    "**路线 1+3+2 全组合（`R1 + full_R3 + LS-ACI`）**",
                     False,
                     reg,
                     seed,
@@ -1233,10 +1269,10 @@ def main() -> None:
                     ref_tt,
                 )
 
-                # Cross-backbone Unified references
+                # Cross-backbone Unified variants
                 for u_id, r3_arm, w_b, u_role in (
-                    ("Unified_PatchTST+LS-ACI", "PatchTST_R3", w_r1_ptst, "路线 1+3+2（`PatchTST` 对照）"),
-                    ("Unified_DLinear+LS-ACI", "DLinear_R3", w_r1_dlin, "路线 1+3+2（`DLinear` 对照）"),
+                    ("Unified_PatchTST+LS-ACI", "PatchTST_R3", w_r1_ptst, "**路线 1+3+2 全组合（`R1 + PatchTST_R3 + LS-ACI`）**"),
+                    ("Unified_DLinear+LS-ACI", "DLinear_R3", w_r1_dlin, "**路线 1+3+2 全组合（`R1 + DLinear_R3 + LS-ACI`）**"),
                 ):
                     uw = np.sort(w_b * r1_warm_q + (1.0 - w_b) * nd[r3_arm]["warm_q"], axis=-1)
                     ut = np.sort(w_b * r1_test_q + (1.0 - w_b) * nd[r3_arm]["eval_q"], axis=-1)
