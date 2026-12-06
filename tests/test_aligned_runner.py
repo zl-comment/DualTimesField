@@ -26,7 +26,7 @@ def split(start, seed):
                                   'region': 'NSW1', 'protocol_id': 'fixture'})
 
 
-@pytest.mark.parametrize('kind', ['mlp', 'linear', 'timexer', 'pricefm'])
+@pytest.mark.parametrize('kind', ['mlp', 'linear', 'timexer'])
 def test_evaluation_label_poisoning_cannot_change_trained_prediction(kind):
     torch.set_num_threads(2)
     train, selection, evaluation = split(0, 1), split(100000, 2), split(200000, 3)
@@ -43,7 +43,7 @@ def test_evaluation_label_poisoning_cannot_change_trained_prediction(kind):
     assert np.isfinite(q).all() and q.shape == (12, 3, 5)
 
 
-@pytest.mark.parametrize('kind', ['mlp', 'timexer', 'pricefm'])
+@pytest.mark.parametrize('kind', ['mlp', 'timexer'])
 def test_model_forward_never_receives_supervision(kind):
     class BoundarySpy(torch.nn.Module):
         def forward(self, values):

@@ -301,10 +301,6 @@ def _build_neural_model_and_loss(kind: str, config: Mapping[str, Any], example: 
         from forecasting.timexer.model import build_timexer
 
         return build_timexer(example, **raw_kwargs), None
-    if kind == "pricefm":
-        from forecasting.pricefm.model import build_pricefm
-
-        return build_pricefm(example, **raw_kwargs), None
     return general_baselines.build(kind, _native_batch(example), **raw_kwargs), None
 
 

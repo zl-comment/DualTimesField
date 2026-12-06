@@ -1,22 +1,11 @@
 # DualTimesField
 
-最新 Agent 计划：[冻结预测器＋API LLM＋版本化 skills，接入已有主表](docs/research/agent_forecasting/r14_frozen_api_agent_alignment_20261102.txt)（2026-11-02，v0.2，复用已有基线，不重训；尚未运行）；[R12 与主基线的同目标样本参考排名](logs/forecasting/r13_main_table_comparison_20261102/results_cn.txt)。
+**Rethinking Time Series as Continuous-Time Trends and Events** — Core Representation + Three-Route Anti-Drift Probabilistic Electricity Price Forecasting (`fair-baselines-v1` & `drift-adaptation-test-v1`).
 
-研究阶段报告：[论文章节版 Word、PDF 与实验审计材料](docs/research/progress_report_20261026/README.md)（2026-10-26）。
-
-第二批基础模型：[已并入主表的基础模型与能力限制](logs/forecasting/foundation_baselines_20261023/README.md) · [Codex 审查记录](docs/foundation_baselines_codex_review_20261024.md)。
-
-基线维护：[2026-10-24 限定修复、数据审计与重跑记录](logs/forecasting/baseline_maintenance_20261024/README.md)。当前主表由冻结来源索引生成；不覆盖历史预测档案。
-
-电价预测代码索引：[各模型实现与来源](forecasting/README.md) · [按模型划分的配置](configs/README.md)。
-
-最新电价预测基线比较（`fair-baselines-v1`）：[公平基线主表入口](logs/forecasting/main_comparison_20261204/README.md) · [三 seed 主表（仅含公平重跑的 10 个基线输出）](logs/forecasting/main_comparison_20261204/main.csv) · [验证记录](logs/forecasting/main_comparison_20261204/VALIDATION.md) · [测试评估与完整诊断](logs/forecasting/fair_baselines_test_20261203/README.md)。
-
-校正稳健性研究：[无需重训的误差诊断](logs/forecasting/v5_calibration_diagnosis_20261023/README.md) · [两项独立改动的完整结果](logs/forecasting/v5_calibration_robustness_20261023/README.md) · [固定实验协议](docs/v5_calibration_robustness_20261023.md)。36 次训练与全部核验已完成；限幅通过种子均值门槛、尚未通过所有 seed 的稳定门槛。开发实验使用原 2021/2022 折，正式主表仍保留已发布结果。
-
-后续[机理状态驱动的校正约束](forecasting/full_v5_mechanism_state/README.md)研究“同类供需状态下校正证据不足或跨时间不一致”的问题。[固定协议](docs/v5_mechanism_state_20261023.md)区分机制证据、预测指标和短流程验收，设置同等平均收缩的固定门对照；[第一阶段诊断与实现验证](logs/forecasting/v5_mechanism_state_20261023/README.md)已归档。诊断尚未一致支持该机制，完整确认未启动，正式主表保持不变。
-
-**Rethinking Time Series as Continuous-Time Trends and Events**
+- **正式测试集（`2023–2024`）总结果与消融报告**：[`docs/research/drift_adaptation_test_result_20261205.md`](docs/research/drift_adaptation_test_result_20261205.md) · [预注册协议](docs/research/drift_adaptation_test_protocol_20261205.md) · [审计台账](docs/research/drift_adaptation_test_ledger.json)
+- **开发集（`2020–2022`）三路线选型与验证总览**：[`docs/research/drift_adaptation_routes123_dev_summary_20261205.md`](docs/research/drift_adaptation_routes123_dev_summary_20261205.md)
+- **公平基线基准表（`fair-baselines-v1`，10 个基线 × 3 地区 × 3 种子）**：[`logs/forecasting/main_comparison_20261204/README.md`](logs/forecasting/main_comparison_20261204/README.md) · [基线协议](docs/research/fair_baselines_protocol_20261202.md)
+- **代码与配置索引**：[`forecasting/README.md`](forecasting/README.md) · [`configs/README.md`](configs/README.md)
 
 <p align="center">
   <img src="pics/DualTimesField.png" alt="DualTimesField framework" width="90%">
@@ -100,8 +89,14 @@ DualTimesField/
 │   ├── DualTimesField.png
 │   ├── reconstruction.png
 │   └── interpolation.png
-├── docs/
-│   └── mathtype.md             # MathType / equation notes
+├── docs/research/              # Pre-registered protocols, frozen JSONs, dev & test reports
+├── configs/                    # Fair-baseline & model YAML configurations
+├── forecasting/                # Probabilistic electricity price forecasting & Routes 1–3
+│   ├── drift_adaptation/       # Route 1 (rolling GBDT), Route 2 (LS-ACI), Route 3 (RobustAnchorNorm)
+│   ├── full/                   # DualTimesField forecasting backbone & loss
+│   └── ...                     # Aligned inputs, scoring, and 10 fair-baselines-v1 models
+├── scripts/                    # Validation & one-shot test evaluation runners
+├── tests/                      # Unit & regression test suite
 ├── src/dualfield/              # Core module (shared)
 │   ├── core.py                 # DualTimesField core model
 │   │   ├── ContinuousTimeField   # CTF — bandwidth-limited trend field
@@ -163,330 +158,17 @@ $$
 
 ## Experimental Results
 
-### External AEMO Reference: RE-Price (Paper-Reported)
-
-The closest published reference for the forecasting task in this repository is RE-Price, evaluated separately on hourly NSW, QLD, and TAS data from 2015-01-01 to 2024-12-31. It uses the previous 72 hours to forecast the next 24 hours with a chronological 70%/10%/20% split.
-
-| Region | MAE | RMSE | CRPS |
-|--------|----:|-----:|-----:|
-| NSW | 23.48 | 34.15 | 17.36 |
-| QLD | 25.85 | 37.15 | 20.58 |
-| TAS | 18.96 | 22.81 | 13.13 |
-
-These values are **paper-reported**, not reproduced by this repository. The authors report average improvements of 15.63% in MAE, 17.72% in RMSE, and 15.70% in CRPS over the five selected baselines. RE-Price uses price, load forecast, temperature, and more than 2,000 WattClarity news articles, whereas the current DualTimesField forecasting pipeline uses numerical inputs without news. The values therefore serve as an external reference under a closely related data protocol, not as a directly comparable local leaderboard or proof of a global Australian SOTA.
-
-Reference: Chen, H., Xu, Y., Wu, W., and Sun, H. *Reasoning-enhanced probabilistic electricity price forecasting using parameter-efficient large language models*. Applied Energy (2026). [DOI: 10.1016/j.apenergy.2026.128712](https://doi.org/10.1016/j.apenergy.2026.128712).
-
-### Trigonometric gated CTF/DGF fusion
-
-The optional trigonometric fusion mode first produces separate linear forecasts
-from CTF and DGF features. A horizon-specific gate then maps the combined CTF,
-DGF, and known-future calendar context to an angle in `[0, pi/2]`. The final
-weights are `cos(theta)^2` and `sin(theta)^2`, so they are non-negative and sum
-to one. The gate is initialized to an equal 50/50 mixture.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_trigonometric_gate.yaml \
-  --region NSW1
-```
-
-The original configuration defaults to `concatenate`; gated outputs are isolated
-under `outputs/forecasting/trigonometric_gate/`.
-
-### Complementary additive CTF/DGF fusion
-
-The additive trigonometric mode treats the two fields as complementary rather
-than competing experts. CTF is always retained as the low-frequency backbone,
-while a non-negative horizon-specific gate scales the DGF event correction:
-`forecast = CTF forecast + sin(theta)^2 * DGF correction`. This prevents the
-gate from suppressing CTF and preserves direct gradient flow into the CTF head.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_additive_trigonometric_gate.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under
-`outputs/forecasting/additive_trigonometric_gate/`.
-
-### Temporal convolutional forecast heads
-
-The TCN-head ablation keeps the complementary additive CTF/DGF fusion but
-preserves each field's 72-step time axis. Separate CTF and DGF heads use five
-causal residual blocks with kernel size 3 and dilations 1, 2, 4, 8, and 16.
-Their 125-step receptive field covers the full history. The final historical
-state is combined separately with each of the 24 known-future calendar vectors
-before point and quantile decoding.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_additive_tcn_head.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/additive_tcn_head/`.
-
-### Horizon-specific TCN history attention
-
-The attention TCN head retains all 72 temporal outputs instead of reducing them
-to the final TCN state. Each of the 24 future calendar embeddings becomes a
-query over the full historical key/value sequence, producing a distinct
-history summary for every forecast hour. Separate attention maps are exposed
-for the CTF and DGF branches.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_additive_tcn_attention_head.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under
-`outputs/forecasting/additive_tcn_attention_head/`.
-
-### Point-in-time AEMO supply-demand margin
-
-The maximum-spare-capacity experiment adds one known-future factor without
-changing the historical CTF/DGF decomposition or the additive fusion gate.
-For each hourly forecast origin, the builder selects only AEMO PASA runs that
-were already published. PD PASA supplies the available next-day intervals and
-ST PASA supplies the short tail where PD PASA stops at the market-day boundary.
-Each hourly value is the minimum of its two half-hour margins.
-
-```bash
-python -m forecasting.build_pdpasa_exogenous \
-  --start-year 2015 --end-year 2024
-
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_max_spare.yaml \
-  --region NSW1
-```
-
-The future margin is projected into each horizon-specific attention query.
-Outputs are isolated under
-`outputs/forecasting/max_spare_future_context/`.
-
-### DGF-only maximum-spare residual adapter
-
-The follow-up experiment preserves the TCN-attention baseline exactly at
-initialization. It loads the selected regional baseline checkpoint, freezes all
-existing parameters, and trains only a zero-initialized nonlinear adapter. The
-calendar embedding continues to form the attention query; maximum spare is
-added only after attention in the DGF event forecast head. Validation total
-loss, MAE, and RMSE each receive an independently selected checkpoint.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_max_spare_dgf_adapter.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under
-`outputs/forecasting/max_spare_dgf_residual_adapter/`.
-
-### Stable progressive DGF fine-tuning
-
-The stable fine-tuning experiment preserves the DGF-only maximum-spare model
-and extends only its optimization procedure. It trains for at most 120 epochs,
-uses adapter, decoder, and temporal stages with discriminative learning rates,
-five-epoch stage-local warmups followed by cosine decay, gradient clipping,
-EMA validation weights, and a validation-relative MAE/RMSE composite for model
-selection. Early stopping cannot activate before epoch 80, ensuring every
-fine-tuning stage is exercised. CTF and the dual-field decomposition remain
-frozen throughout.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_stable_dgf_finetuning.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/stable_dgf_finetuning/`.
-
-### Stable training from scratch
-
-To separate optimizer effects from checkpoint fine-tuning, the from-scratch
-configuration disables warm starts and trains all model parameters. It retains
-AdamW, blended Huber/MSE point loss, gradient clipping, EMA, a five-epoch
-linear warmup, cosine learning-rate decay, and validation-based early stopping.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_stable_from_scratch.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/stable_from_scratch/`.
-
-### Asinh price target
-
-This configuration keeps the additive trigonometric CTF/DGF fusion unchanged
-and applies a variance-stabilizing `asinh((price - median) / MAD)` transform to
-the price channel before standardization. The median and normalized MAD are
-fitted on the training split only. Forecasts and quantiles are mapped back to
-AUD/MWh with the inverse transform before any metric is computed.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_asinh_additive_trigonometric_gate.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/asinh_additive_trigonometric_gate/`.
-RE-Price style metrics for archived checkpoints can be recomputed with
-`python -m forecasting.evaluate_paper_metrics`; see
-[`logs/forecasting/PAPER_METRICS.md`](logs/forecasting/PAPER_METRICS.md).
-Passing `--calibration-dir` additionally fits per-horizon asymmetric conformal
-interval offsets on the validation split and scores the calibrated intervals.
-
-### Price-space quantiles
-
-Setting `data.quantile_target: price` keeps the asinh target for the point
-head but trains the quantile head's pinball loss against the raw price,
-standardized with training statistics. No parameters are added.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_asinh_price_space_quantiles.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/asinh_price_space_quantiles/`.
-
-### Reconstruction residual path
-
-Setting `model.residual_path: true` feeds the remainder
-`history - CTF - DGF` to the CTF expert's linear heads, so history that
-neither field reconstructs still reaches the forecast. It requires a gated
-fusion mode with linear heads.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_residual_skip_path.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/residual_skip_path/`.
-
-### Gas-price CTF context
-
-The `origin_context` block adds one scalar per forecast origin to the CTF
-expert's linear heads: the log mean Victorian DWGM gas price over the seven
-gas days completed before the origin. The source is AEMO's
-`dwgm-prices-and-demand.xlsx`, sheet `Prices`, converted once to
-`data/aemo_exogenous/raw_gas/dwgm_prices.csv` with the columns `Gas_Date`,
-`Hour`, and `Price`.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_gas_price_ctf.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/gas_price_ctf/`.
-
-### PD PASA scarcity for the DGF expert
-
-Setting `model.future_exogenous_mode: dgf_linear` with a `future_exogenous`
-block feeds the point-in-time 24-hour PD PASA `MAXSPARECAPACITY` trajectory
-to the DGF point and quantile heads and to the fusion gate. The CTF expert
-does not see it. The `.npz` inputs are built by
-`python -m forecasting.build_pdpasa_exogenous`.
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_pdpasa_dgf.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/pdpasa_dgf/`.
-
-### PD PASA net load for the CTF expert
-
-The builder writes one `<region>_pdpasa.npz` per region with the hourly
-point-in-time PD PASA fields `max_spare_capacity_mw` (hourly minimum) and
-`demand10_mw`, `demand50_mw`, `demand90_mw`, `uigf_mw`, and
-`available_capacity_mw` (hourly means). Each field is filled from the newest
-run that had already published it. Years can be built in parallel and then
-joined:
-
-```bash
-python -m forecasting.build_pdpasa_exogenous build \
-  --start-year 2024 --end-year 2024 \
-  --output-dir data/aemo_exogenous/yearly_pdpasa/2024
-python -m forecasting.build_pdpasa_exogenous merge \
-  --shard-root data/aemo_exogenous/yearly_pdpasa \
-  --start-year 2015 --end-year 2024
-```
-
-A `ctf_exogenous` block feeds listed features to the CTF point and quantile
-heads only. Besides the stored fields, `net_load_mw` (`demand50_mw -
-uigf_mw`) and `demand_spread_mw` (`demand10_mw - demand90_mw`) are derived on
-load. Setting `clip_to_train_quantiles: [low, high]` in the block clips each
-standardized feature to those quantiles of its training values. Adding
-`out_of_range: log` keeps values inside the bounds unchanged and compresses
-the excess beyond each bound with `log1p` instead of clipping it
-(`configs/legacy/aemo_forecast_pdpasa_netload_softclip_ctf.yaml`).
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_pdpasa_netload_ctf.yaml \
-  --region NSW1
-```
-
-Outputs are isolated under `outputs/forecasting/pdpasa_netload_ctf/`.
-
-### Same-data baselines and the RE-Price comparison
-
-`forecasting/gbdt_baseline.py` fits one gradient-boosted tree per horizon on
-the same splits and inputs as a configuration.
-`forecasting/protocol_alignment.py` caches the trunk's forecasts over seeds
-and scores them with the baselines under raw, capped, and
-spike-window-removed prices. `forecasting/baselines.py` re-implements
-RE-Price's XGBoost, GRU, and DeepAR baselines on the same inputs, and
-`forecasting/summarize_baselines.py` tabulates them against the trunk
-(`logs/forecasting/BASELINES.md`). Setting `data.price_cap: <c>` clips the price
-column at `c` before training and scoring
-(`configs/legacy/aemo_forecast_capped650_trunk.yaml`). The results and commands are in
-`logs/forecasting/PROTOCOL_ALIGNMENT.md`.
-
-Setting `model.quantile_gate: true` gives each quantile level and horizon
-its own affine rescaling of the fusion-gate logit, so the tail quantiles can
-weight the DGF event field differently from the point forecast
-(`configs/legacy/aemo_forecast_quantile_gate.yaml`). A `quantile_exogenous` block
-feeds forecast features to the DGF quantile head only; with
-`shortfall_below_train_quantiles: [q, ...]` each feature is replaced by its
-shortfalls `max(knot - value, 0)` below those training quantiles
-(`configs/legacy/aemo_forecast_scarcity_quantile_inputs.yaml`). For ablations,
-`model.head_input: raw_history` feeds the raw history to both expert heads
-instead of the CTF and DGF fields
-(`configs/legacy/aemo_forecast_ablation_raw_history.yaml`).
-`model.dgf_type: detected` replaces the Gabor DGF with events detected
-explicitly in the price channel, as the largest departures from the window
-median with non-maximum suppression, so the CTF fits only what remains
-(`configs/legacy/aemo_forecast_detected_dgf.yaml`); `adaptive` locates atoms by
-attention, and `model.event_echo` echoes events 24 and 48 hours into the
-horizon. `model.detected_events`, `detected_min_separation`,
-`detected_learn_threshold`, and `detected_baseline` set the detector for
-ablations. `forecasting/significance.py` runs Diebold-Mariano tests between
-methods on per-origin errors averaged over seeds.
-
-Setting `training.device_batches: true` builds each split's samples once and
-serves batches from tensors on the training device, in the same order as the
-`DataLoader` with the same seed; a TAS1 trunk run reproduces its stored
-metrics exactly and takes 234 s instead of 375 s. `training.torch_threads`
-caps the CPU threads per process when several runs share a machine.
-
-Any configuration can be retrained with another seed for variance checks;
-`--seed N` overrides `training.seed` and writes to
-`<output_directory>_seed<N>`:
-
-```bash
-python -m forecasting.train \
-  --config configs/legacy/aemo_forecast_gas_price_ctf.yaml \
-  --region NSW1 --seed 2027
-```
+### Multi-Regime Probabilistic Electricity Price Forecasting (AEMO 2015–2024)
+
+On the Australian National Electricity Market (`NSW1`, `QLD1`, `TAS1`; 72h history → 24h probabilistic quantiles `[0.05, 0.10, 0.50, 0.90, 0.95]`), our **Three-Route Orthogonal Drift-Adaptation Framework** (`forecasting/drift_adaptation/`) combines:
+1. **Route 1 (`rolling_gbdt.py`)**: Dual-window exponentially weighted causal 42-day rolling LightGBM (`roll42_balanced`).
+2. **Route 2 (`online_calibrator.py`)**: Strict 24h-lagged asymmetric location–scale online conformal calibration (`LS-ACI` / `LS-CQR`).
+3. **Route 3 (`robust_anchor_norm.py`)**: Spike-resistant 72h median/IQR normalization with causal `predispatch_rrp` anchoring (`RobustAnchorTransform`) for `DualTimesField` (`full`) and neural backbones.
+
+One-shot formal evaluation on `2023–2024` (`scripts/run_drift_adaptation_test_eval.py`, 3 regions × 3 seeds):
+- **Pure Neural (`DualTimesField + Route 3 + Route 2`)**: `QS = 25.46 ± 0.03`, `MAE = 38.47`, `RMSE = 271.8`, `80%/90% Cov = 82.0% / 91.4%` (`2022H2` crisis dev `QS = 30.25 ± 0.20`).
+- **Rolling Tree + Conformal (`Route 1 + Route 2`)**: `QS = 23.01 ± 0.01`, `MAE = 34.50`, `80%/90% Cov = 78.4% / 88.9%` (`p < 0.0001` vs `#1` static baseline `LightGBM 24.01` and rolling baseline `Rolling-LEAR+CP 30.05`).
+- **Unified System (`0.5·Route 1 + 0.5·DualTimesField_R3 + LS-ACI`)**: `QS = 23.19 ± 0.02`, `RMSE = 273.0`, `80%/90% Cov = 81.2% / 91.1%` (`0` market-cap violations; `#1` overall across the 4-year `2021` calm `18.95`, `2022H2` crisis `27.72`, and `2023–2024` test regimes).
 
 ### Reconstruction (9 long-horizon benchmarks, mean over 5 seeds)
 
@@ -592,12 +274,6 @@ predictions = model.predict(sample['times'])
 | Sparsity weight | $\lambda_s$ | 0.001 | Gradient clip norm | — | 1.0 |
 
 Typical model size: ~35K parameters ($D=7$, $K=16$, $M=16$, $H=64$). Training: 2–5 min for reconstruction (300 epochs, batch 32) and 10–30 min per sample for interpolation (500 epochs) on a single RTX 3090.
-
-## Planning Documents
-
-- [Forecasting exploration plan](docs/forecasting_exploration_plan.md) — frozen protocol of the 2026-10-11 exploration run.
-- [Fair-comparison and SOTA experiment plan](docs/fair_sota_plan_zl.md) — plan only (no new results; also carries the pre-registered, not-yet-executed E1–E8 Full root-cause matrix and R-P0–R-P4 gating): protocol defects found in the exploration run, a fair 3-region × 3-seed protocol, new baselines (TabPFN, Chronos-2, LEAR+CP), significance testing, ablations and pre-registered SOTA criteria. Draft config: [`configs/fair_sota/protocol_v1.draft.yaml`](configs/fair_sota/protocol_v1.draft.yaml).
-- [Full-vs-XGBoost root-cause diagnosis](docs/full_underperformance_diagnosis_zl.md) — evidence-based decomposition of where and why `full` trails XGBoost on macro MAE/CRPS~ (static protocol), with Confirmed / Strong evidence / Hypothesis grading; supersedes the hypothesis-only list in the fair-comparison plan §1.2. Reproduce with `python3 forecasting/analysis/full_vs_xgboost_gap.py`; outputs in `logs/forecasting/full_diagnosis_20261012/`.
 
 ## 🥳 Citation
 

@@ -30,7 +30,7 @@ from .datasets import load_forecast_config
 from .mlp.model import PlainMLP
 
 NEURAL_MODELS = ('full', 'no_fields', 'mlp', 'linear', 'dlinear', 'patchtst', 'gatets_adapter',
-                 'timexer', 'pricefm')
+                 'timexer')
 TREE_MODELS = ('xgboost', 'lightgbm', 'lasso_arx72_cp', 'lear_cp')
 
 
@@ -54,7 +54,7 @@ def _forward(model, kind, batch):
         output = model(*_full_inputs(batch))
         return output['quantile_forecast'], output
     inputs = {k: batch[k] for k in INPUT_KEYS}
-    return model(inputs if kind in ('mlp', 'timexer', 'pricefm') else _native_batch(inputs)), None
+    return model(inputs if kind in ('mlp', 'timexer') else _native_batch(inputs)), None
 
 
 def _loader(split, batch_size, *, shuffle=False, seed=2026):
@@ -225,10 +225,6 @@ def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
         from .timexer.model import build_timexer
         model = build_timexer(example, **config.get('model_baselines', {}).get(kind, {}))
         criterion = None
-    elif kind == 'pricefm':
-        from .pricefm.model import build_pricefm
-        model = build_pricefm(example, **config.get('model_baselines', {}).get(kind, {}))
-        criterion = None
     else:
         model = general_baselines.build(kind, _native_batch(example),
                                          **config.get('model_baselines', {}).get(kind, {}))
@@ -355,7 +351,7 @@ def fit_neural(kind, train, selection, evaluation, config, *, seed=2026,
                 'internal_loss': 'native_full_loss' if criterion is not None else 'pinball',
                 'input_mapping': 'shared_blocks_model_native_fusion',
                 'weight_decay': resolved_wd, 'lr_scheduler': lr_scheduler,
-                'native_unused_blocks': [] if (kind in ('mlp', 'timexer', 'pricefm') or getattr(getattr(model, 'adapter', None), 'uses_history_calendar', False)) else ['history_calendar']}
+                'native_unused_blocks': [] if (kind in ('mlp', 'timexer') or getattr(getattr(model, 'adapter', None), 'uses_history_calendar', False)) else ['history_calendar']}
     if hasattr(model, 'provenance'):
         metadata['model_provenance'] = model.provenance
     _write_progress(progress_path, {'event': 'complete', 'best_epoch': best_epoch,
